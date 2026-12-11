@@ -92,4 +92,42 @@ describe('3D zero-interpenetration collision guarantees', () => {
       }
     }
   });
+
+  it('keeps outer-ring Pelmeni, Vareniki, and Lagman beef cubes strictly non-overlapping', () => {
+    const pelmeniOuter = getPlatedTargets(getDishById('pelmeni')).slice(0, 6);
+    for (let i = 0; i < pelmeniOuter.length; i++) {
+      for (let j = i + 1; j < pelmeniOuter.length; j++) {
+        expect(Math.hypot(pelmeniOuter[i].x - pelmeniOuter[j].x, pelmeniOuter[i].z - pelmeniOuter[j].z)).toBeGreaterThan(0.50);
+      }
+    }
+
+    const varenikiOuter = getPlatedTargets(getDishById('vareniki')).slice(0, 5);
+    for (let i = 0; i < varenikiOuter.length; i++) {
+      for (let j = i + 1; j < varenikiOuter.length; j++) {
+        expect(Math.hypot(varenikiOuter[i].x - varenikiOuter[j].x, varenikiOuter[i].z - varenikiOuter[j].z)).toBeGreaterThan(0.60);
+      }
+    }
+
+    const lagmanBeef = getPlatedTargets(getDishById('lagman')).slice(16, 21);
+    expect(lagmanBeef).toHaveLength(5);
+    for (let i = 0; i < lagmanBeef.length; i++) {
+      for (let j = i + 1; j < lagmanBeef.length; j++) {
+        expect(Math.hypot(lagmanBeef[i].x - lagmanBeef[j].x, lagmanBeef[i].z - lagmanBeef[j].z)).toBeGreaterThan(0.32);
+      }
+    }
+  });
+
+  it('provides complete 4-step recipes with ingredients, tips, and 3D callouts for all 10 dishes', () => {
+    for (const dish of DISHES) {
+      expect(dish.recipe.ingredients.length).toBeGreaterThanOrEqual(3);
+      expect(dish.recipe.chefTip.length).toBeGreaterThan(20);
+      expect(dish.recipe.steps).toHaveLength(4);
+      dish.recipe.steps.forEach((step, idx) => {
+        expect(step.stepNumber).toBe(idx + 1);
+        expect(step.title.length).toBeGreaterThan(5);
+        expect(step.instruction.length).toBeGreaterThan(15);
+        expect(step.calloutLabel.length).toBeGreaterThan(4);
+      });
+    }
+  });
 });

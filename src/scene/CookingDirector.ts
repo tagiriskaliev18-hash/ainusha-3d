@@ -5,7 +5,7 @@ import { ZONE_X, type AinushaStage } from './AinushaStage';
 
 export interface DirectorCallbacks {
   onStageChange: (stage: StageKey) => void;
-  onProgress: (progress01: number, phaseText: string) => void;
+  onProgress: (progress01: number, phaseText: string, stepIndex: number) => void;
   onComplete: () => void;
 }
 
@@ -24,33 +24,33 @@ const CAMERA_VANTAGES: Record<
   { posX: number; posY: number; posZ: number; targetX: number; targetY: number; targetZ: number }
 > = {
   pack: {
-    posX: ZONE_X.pack + 0.06,
-    posY: 1.54,
-    posZ: 4.78,
+    posX: ZONE_X.pack + 0.08,
+    posY: 1.48,
+    posZ: 4.55,
     targetX: ZONE_X.pack,
-    targetY: 1.06,
+    targetY: 1.04,
     targetZ: 0.0,
   },
   cook: {
-    posX: ZONE_X.stove + 0.18,
-    posY: 2.26,
-    posZ: 4.35,
+    posX: ZONE_X.stove + 0.16,
+    posY: 2.20,
+    posZ: 4.18,
     targetX: ZONE_X.stove,
-    targetY: 0.78,
+    targetY: 0.74,
     targetZ: 0.0,
   },
   plated: {
-    posX: ZONE_X.table - 0.08,
-    posY: 2.42,
-    posZ: 4.18,
-    targetX: ZONE_X.table + 0.08,
-    targetY: 0.36,
+    posX: ZONE_X.table - 0.06,
+    posY: 2.28,
+    posZ: 3.92,
+    targetX: ZONE_X.table + 0.05,
+    targetY: 0.34,
     targetZ: 0.0,
   },
 };
 
 /**
- * Mathematically verified ZERO-COLLISION stove layout per dish (using exact Blender BBOX radii!).
+ * Mathematically verified ZERO-COLLISION stove layout per dish (calibrated to exact Blender 5.3 bounds!).
  */
 export function getCookTargets(dish: DishProduct): TargetLayout[] {
   const n = dish.pieceCount;
@@ -61,15 +61,14 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
       : dish.cookMethod === 'steam'
         ? 1.24
         : dish.cookMethod === 'skillet'
-          ? 0.25
+          ? 0.245
           : dish.cookMethod === 'hearth'
-            ? 0.36
+            ? 0.35
             : dish.cookMethod === 'board'
               ? 0.30
               : 0.72; // kazan
 
   if (dish.id === 'samsa' || dish.id === 'testo-sloenoe') {
-    // 4 pieces in clean 2x2 grid on spacious hearth stone -> min dist = 0.88 > 2 * 0.34 (ZERO overlap!)
     const spots: Array<[number, number, number]> = [
       [-0.50, -0.42, 0.25],
       [0.50, -0.42, -0.25],
@@ -78,13 +77,12 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: dish.id === 'samsa' ? 0.78 : 0.92 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: dish.id === 'samsa' ? 0.76 : 0.90 });
     }
     return targets;
   }
 
   if (dish.id === 'syrniki') {
-    // 4 thick syrniki in clean non-overlapping square ring on skillet -> min dist = 0.78 > 2 * 0.30!
     const spots: Array<[number, number]> = [
       [-0.42, -0.38],
       [0.42, -0.38],
@@ -93,13 +91,12 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry: i * 1.2, scale: 0.92 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry: i * 1.2, scale: 0.90 });
     }
     return targets;
   }
 
   if (dish.id === 'manty') {
-    // 5 authentic square-folded Kazakh manty (4 outer + 1 center -> min dist = 0.76 > 2 * 0.31!)
     const spots: Array<[number, number, number]> = [
       [0.0, 0.0, 0.15],
       [0.74, 0.0, Math.PI / 2],
@@ -109,42 +106,42 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: 0.94 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: 0.90 });
     }
     return targets;
   }
 
   if (dish.id === 'lagman') {
-    // 16 INDIVIDUAL pulled noodles + 5 individual beef chunks + 5 individual pepper slices simmering inside kazan!
+    // 16 individual slender noodles + 5 diced beef cubes + 5 crisp bell pepper strips inside kazan!
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2;
       const rad = 0.08 + (i % 3) * 0.12;
       targets.push({
         x: ZONE_X.stove + Math.cos(ang) * rad,
-        y: baseY + (i % 5) * 0.032,
+        y: baseY + (i % 4) * 0.030,
         z: Math.sin(ang) * rad,
         ry: ang + i * 0.55,
-        scale: 1.32,
+        scale: 1.25,
       });
     }
     for (let i = 0; i < 5; i++) {
       const ang = (i / 5) * Math.PI * 2 + 0.3;
       targets.push({
-        x: ZONE_X.stove + Math.cos(ang) * 0.36,
+        x: ZONE_X.stove + Math.cos(ang) * 0.34,
         y: baseY + 0.14,
-        z: Math.sin(ang) * 0.36,
+        z: Math.sin(ang) * 0.34,
         ry: i * 1.1,
-        scale: 1.15,
+        scale: 1.08,
       });
     }
     for (let i = 0; i < 5; i++) {
       const ang = (i / 5) * Math.PI * 2 + 0.9;
       targets.push({
-        x: ZONE_X.stove + Math.cos(ang) * 0.42,
+        x: ZONE_X.stove + Math.cos(ang) * 0.40,
         y: baseY + 0.16,
-        z: Math.sin(ang) * 0.42,
+        z: Math.sin(ang) * 0.40,
         ry: ang + 0.7,
-        scale: 1.15,
+        scale: 1.08,
       });
     }
     return targets;
@@ -155,22 +152,20 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
   }
 
   if (dish.id === 'testo-manty') {
-    // Neat overlapping fan of thin dough rounds on wooden prep board
     for (let i = 0; i < n; i++) {
-      const t = (i / Math.max(1, n - 1)) - 0.5;
+      const t = i / Math.max(1, n - 1) - 0.5;
       targets.push({
         x: ZONE_X.stove + t * 1.45,
-        y: baseY + i * 0.035,
-        z: Math.sin(t * 2.2) * 0.22,
+        y: baseY + i * 0.032,
+        z: Math.sin(t * 2.2) * 0.20,
         ry: t * 0.4,
-        scale: 0.96,
+        scale: 0.94,
       });
     }
     return targets;
   }
 
   if (dish.id === 'zhayma') {
-    // Silky beshbarmak sheets floating cleanly in boiling golden sorpa
     const spots: Array<[number, number]> = [
       [-0.36, -0.32],
       [0.36, -0.28],
@@ -179,29 +174,39 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY + i * 0.04, z: oz, ry: i * 0.85, scale: 0.92 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY + i * 0.036, z: oz, ry: i * 0.85, scale: 0.92 });
     }
     return targets;
   }
 
-  // Pelmeni & Vareniki cleanly spaced inside boiling stockpot
+  // Pelmeni (7) & Vareniki (6) cleanly spaced inside boiling stockpot (ZERO clipping!)
+  const outer = n - 1;
   for (let i = 0; i < n; i++) {
-    const isInner = i < 2;
-    const ang = isInner ? i * Math.PI + 0.4 : ((i - 2) / Math.max(1, n - 2)) * Math.PI * 2;
-    const rad = isInner ? 0.22 : 0.64;
-    targets.push({
-      x: ZONE_X.stove + Math.cos(ang) * rad,
-      y: baseY + (i % 2) * 0.04,
-      z: Math.sin(ang) * rad,
-      ry: ang + 0.8,
-      scale: 0.94,
-    });
+    if (i < outer) {
+      const ang = (i / outer) * Math.PI * 2 + 0.3;
+      targets.push({
+        x: ZONE_X.stove + Math.cos(ang) * 0.58,
+        y: baseY + (i % 2) * 0.03,
+        z: Math.sin(ang) * 0.58,
+        ry: ang + Math.PI * 0.5,
+        scale: 0.88,
+      });
+    } else {
+      targets.push({
+        x: ZONE_X.stove,
+        y: baseY + 0.06,
+        z: 0.0,
+        ry: 0.5,
+        scale: 0.90,
+      });
+    }
   }
   return targets;
 }
 
 /**
  * Mathematically verified ZERO-COLLISION plated table layout per dish!
+ * Every single piece's radius is strictly respected so ZERO meshes intersect on the plate or bowl.
  */
 export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   const n = dish.pieceCount;
@@ -209,24 +214,22 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   const targets: TargetLayout[] = [];
 
   if (dish.id === 'samsa' || dish.id === 'testo-sloenoe') {
-    // 4 crisp golden triangles on spacious honey-oak paddle board (rx=1.32, rz=0.98)
-    // Center-to-center distance >= 0.82 > 2 * 0.34 = 0.68 -> ZERO interpenetration!!
+    // 4 crisp golden triangles on oiled walnut board -> min pairwise dist = 0.84 > 2 * 0.363 = 0.726!
     const spots: Array<[number, number, number]> = [
-      [-0.50, -0.40, 0.22],
-      [0.50, -0.40, -0.28],
+      [-0.50, -0.42, 0.22],
+      [0.50, -0.42, -0.28],
       [-0.48, 0.42, -0.18],
       [0.52, 0.42, 0.34],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: cx + ox, y: 0.16, z: oz, ry, scale: dish.id === 'samsa' ? 0.78 : 0.94 });
+      targets.push({ x: cx + ox, y: 0.16, z: oz, ry, scale: dish.id === 'samsa' ? 0.76 : 0.92 });
     }
     return targets;
   }
 
   if (dish.id === 'manty') {
-    // 5 authentic square-folded Kazakh manty on bright gold-rimmed cream plate (radius 1.34)
-    // Center at (0,0), 4 outer at dist 0.74 -> ZERO overlap between any two manty!
+    // 5 authentic pleated Kazakh manty on gold-rimmed cream plate (dist >= 0.72 > 2 * 0.316 = 0.632!)
     const spots: Array<[number, number, number]> = [
       [0.0, 0.0, 0.2],
       [0.74, 0.02, Math.PI * 0.5],
@@ -236,19 +239,19 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: cx + ox, y: 0.125, z: oz, ry, scale: 0.94 });
+      targets.push({ x: cx + ox, y: 0.115, z: oz, ry, scale: 0.90 });
     }
     return targets;
   }
 
   if (dish.id === 'syrniki') {
-    // 3 bottom syrniki in clean non-touching triangle (dist 0.74 > 2 * 0.29!) + 1 hero syrnik resting solidly ON TOP!
-    // Each Food_Syrnik height ≈ 0.29 * 0.90 = 0.261 -> bottom y=0.112 -> top y=0.373 -> hero sits firmly at y=0.362!
+    // 3 bottom syrniki in clean non-touching triangle (min dist = 0.78 > 2 * 0.284 = 0.568!)
+    // + 1 hero syrnik resting SOLIDLY on top (height = 0.269 * 0.90 = 0.242 -> top = 0.112 + 0.242 = 0.354 -> sits at 0.348!)
     const spots: Array<[number, number, number, number]> = [
-      [-0.42, 0.112, 0.26, 0.3],
-      [0.42, 0.112, 0.24, 1.4],
-      [0.0, 0.112, -0.44, 2.5],
-      [0.0, 0.362, 0.02, 0.8],
+      [-0.44, 0.112, 0.28, 0.3],
+      [0.44, 0.112, 0.26, 1.4],
+      [0.0, 0.112, -0.46, 2.5],
+      [0.0, 0.348, 0.02, 0.8],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oy, oz, ry] = spots[i % spots.length];
@@ -258,58 +261,57 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   }
 
   if (dish.id === 'lagman') {
-    // 16 INDIVIDUAL hand-pulled wavy noodles coiled naturally in bowl + 5 braised beef chunks + 5 red/green pepper slices!
+    // 16 INDIVIDUAL lush coiled noodles strictly contained INSIDE bowl inner wall (max reach <= 0.72 < 0.86!)
+    // + 5 angular seared braised beef cubes cleanly separated on top (min dist = 0.36 > 2 * 0.11!)
+    // + 5 crisp red & green bell pepper strips nestled naturally around beef!
     for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2 + 0.15;
-      const rad = 0.05 + (i % 4) * 0.085;
-      const layer = Math.floor(i / 4);
+      const layer = Math.floor(i / 4); // 4 abundant vertical layers (y = 0.27 .. 0.42)
+      const ang = ((i % 4) / 4) * Math.PI * 2 + layer * 0.82;
+      const rad = 0.04 + (i % 3) * 0.055;
       targets.push({
         x: cx + Math.cos(ang) * rad,
-        y: 0.26 + layer * 0.055 + (i % 2) * 0.018,
+        y: 0.27 + layer * 0.046,
         z: Math.sin(ang) * rad,
-        ry: ang + i * 0.75,
-        rx: ((i % 3) - 1) * 0.06,
-        scale: 1.34,
+        ry: ang + i * 0.92,
+        rx: ((i % 3) - 1) * 0.03,
+        scale: 1.30,
       });
     }
+    const beefSpots: Array<[number, number, number, number]> = [
+      [0.0, 0.48, 0.02, 0.4],
+      [0.35, 0.45, 0.16, 1.3],
+      [-0.34, 0.45, 0.18, 2.1],
+      [-0.20, 0.45, -0.32, 0.9],
+      [0.26, 0.45, -0.28, 2.7],
+    ];
     for (let i = 0; i < 5; i++) {
-      const ang = (i / 5) * Math.PI * 2 + 0.4;
-      const rad = i === 0 ? 0.08 : 0.30;
-      targets.push({
-        x: cx + Math.cos(ang) * rad,
-        y: 0.47 + (i % 2) * 0.03,
-        z: Math.sin(ang) * rad,
-        ry: i * 1.25,
-        rx: 0.12,
-        scale: 0.78,
-      });
+      const [ox, oy, oz, ry] = beefSpots[i];
+      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.06, scale: 1.04 });
     }
+    const pepSpots: Array<[number, number, number, number]> = [
+      [0.48, 0.45, -0.05, 0.7],
+      [-0.48, 0.45, -0.04, 2.4],
+      [0.05, 0.46, 0.42, 1.6],
+      [-0.08, 0.45, -0.45, 0.2],
+      [0.18, 0.48, 0.24, 1.1],
+    ];
     for (let i = 0; i < 5; i++) {
-      const ang = (i / 5) * Math.PI * 2 + 1.05;
-      const rad = 0.22 + (i % 2) * 0.14;
-      targets.push({
-        x: cx + Math.cos(ang) * rad,
-        y: 0.52 + (i % 2) * 0.025,
-        z: Math.sin(ang) * rad,
-        ry: ang + 0.8,
-        rx: 0.15,
-        scale: 1.18,
-      });
+      const [ox, oy, oz, ry] = pepSpots[i];
+      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.12, scale: 1.24 });
     }
     return targets;
   }
 
   if (dish.id === 'testo-pizza') {
-    return [{ x: cx, y: 0.16, z: 0.0, ry: 0.2, scale: 1.02 }];
+    return [{ x: cx, y: 0.155, z: 0.0, ry: 0.2, scale: 1.02 }];
   }
 
   if (dish.id === 'zhayma') {
-    // Silky golden beshbarmak zhayma folded neatly across bright cream plate!
     const spots: Array<[number, number, number, number]> = [
-      [-0.36, 0.12, -0.26, 0.2],
-      [0.36, 0.15, -0.22, -0.3],
-      [-0.32, 0.18, 0.28, 0.5],
-      [0.34, 0.21, 0.24, -0.15],
+      [-0.36, 0.115, -0.26, 0.2],
+      [0.36, 0.145, -0.22, -0.3],
+      [-0.32, 0.175, 0.28, 0.5],
+      [0.34, 0.205, 0.24, -0.15],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oy, oz, ry] = spots[i % spots.length];
@@ -323,7 +325,7 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
       const t = i / Math.max(1, n - 1) - 0.5;
       targets.push({
         x: cx + t * 1.38,
-        y: 0.16 + i * 0.032,
+        y: 0.156 + i * 0.028,
         z: Math.sin(t * 2.2) * 0.18,
         ry: t * 0.35,
         scale: 0.94,
@@ -332,30 +334,53 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
     return targets;
   }
 
-  // Pelmeni (9) & Vareniki (7) neatly arranged inside stoneware bowl with clear layer separation (zero clipping!)
-  const ringCount = n >= 8 ? 6 : 5;
+  if (dish.id === 'vareniki') {
+    // 5 crisp braided crescent vareniki in wide non-overlapping ring (r=0.58 -> chord 0.68 > width 0.58!) + 1 center hero!
+    const ringCount = Math.min(5, n - 1);
+    for (let i = 0; i < n; i++) {
+      if (i < ringCount) {
+        const ang = (i / ringCount) * Math.PI * 2 + 0.15;
+        targets.push({
+          x: cx + Math.cos(ang) * 0.57,
+          y: 0.23,
+          z: Math.sin(ang) * 0.57,
+          ry: -ang + Math.PI * 0.5,
+          rx: 0.06,
+          scale: 0.94,
+        });
+      } else {
+        targets.push({
+          x: cx,
+          y: 0.36,
+          z: 0.0,
+          ry: 0.35,
+          scale: 0.96,
+        });
+      }
+    }
+    return targets;
+  }
+
+  // Pelmeni (7): 6 outer pelmeni at r=0.56 (chord = 0.56 > 2*0.264 = 0.528 -> ZERO CLIPPING!) + 1 center hero at y=0.36!
+  const outerCount = Math.min(6, n - 1);
   for (let i = 0; i < n; i++) {
-    if (i < ringCount) {
-      const ang = (i / ringCount) * Math.PI * 2 + 0.2;
+    if (i < outerCount) {
+      const ang = (i / outerCount) * Math.PI * 2 + 0.22;
       targets.push({
-        x: cx + Math.cos(ang) * 0.48,
-        y: 0.22,
-        z: Math.sin(ang) * 0.48,
-        ry: ang + 1.2,
+        x: cx + Math.cos(ang) * 0.56,
+        y: 0.23,
+        z: Math.sin(ang) * 0.56,
+        ry: ang + 1.1,
         rx: 0.06,
-        scale: 0.95,
+        scale: 0.92,
       });
     } else {
-      const topIdx = i - ringCount;
-      const topLen = Math.max(1, n - ringCount);
-      const ang = (topIdx / topLen) * Math.PI * 2 + 0.7;
-      const rad = topLen === 1 ? 0.0 : 0.26;
       targets.push({
-        x: cx + Math.cos(ang) * rad,
-        y: 0.45,
-        z: Math.sin(ang) * rad,
-        ry: ang + 0.5,
-        scale: 0.96,
+        x: cx,
+        y: 0.36,
+        z: 0.0,
+        ry: 0.45,
+        scale: 0.94,
       });
     }
   }
@@ -363,11 +388,10 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
 }
 
 /**
- * Automatic GSAP Cooking Cinema Director — ZERO extra user buttons needed!
- * Clicking any dish in the catalog immediately launches this complete, seamless, sunlit 3D film:
- *   1. Authentic colorful АЙНУША pouch opens -> frost/flour burst -> pale raw pieces arc out
- *   2. Continuous sunlit camera follows to stove -> DRAMATIC real-time color & crust transformation (raw -> cooked!)
- *   3. 0.42s pause -> graceful sweep to honey-oak table -> appetizing plating & realistic garnishes!
+ * RECIPE-DRIVEN AUTOMATIC 3D COOKING DIRECTOR!
+ * Plays all 4 synchronized recipe steps automatically with clear timing so visitors can read every recipe
+ * instruction & 3D on-screen callout label as the glossy @ainushaa.kz pack opens, food cooks & visibly
+ * transforms in color/texture, and finishes with surface-snapped botanical garnishes on the dining table!
  */
 export class CookingDirector {
   private readonly stage: AinushaStage;
@@ -396,13 +420,22 @@ export class CookingDirector {
   }
 
   jumpToStage(dish: DishProduct, stageKey: StageKey) {
+    const stepIndex = stageKey === 'pack' ? 0 : stageKey === 'cook' ? 2 : 3;
+    this.jumpToRecipeStep(dish, stepIndex);
+  }
+
+  jumpToRecipeStep(dish: DishProduct, stepIndex: number) {
     this.killActive();
     if (this.currentDish?.id !== dish.id) {
       this.stage.equipDish(dish);
       this.currentDish = dish;
     }
+    const clampedIdx = Math.max(0, Math.min(3, stepIndex));
+    const step = dish.recipe.steps[clampedIdx];
+    const stageKey: StageKey = step.stage;
     const r = this.stage.rig;
     this.stage.resetDragSpring();
+    this.stage.clearDynamicGarnishes();
 
     r.pouchGroup.position.set(ZONE_X.pack, 0, 0);
     r.pouchGroup.rotation.set(0, 0, 0);
@@ -419,7 +452,8 @@ export class CookingDirector {
     const hasFlame = stageKey === 'cook' && dish.cookMethod !== 'hearth' && dish.cookMethod !== 'board';
     r.flameUniforms.uHeat.value = hasFlame ? 0.95 : 0;
     r.hearthUniforms.uHeat.value = stageKey === 'cook' && dish.cookMethod === 'hearth' ? 1.0 : 0;
-    r.waterUniforms.uBoil.value = stageKey === 'cook' && (dish.cookMethod === 'boil' || dish.cookMethod === 'kazan') ? 0.95 : 0;
+    r.waterUniforms.uBoil.value =
+      stageKey === 'cook' && (dish.cookMethod === 'boil' || dish.cookMethod === 'kazan') ? 0.95 : 0;
     r.waterUniforms.uSplash.value = 0;
     r.stoveSteam.intensity =
       stageKey === 'cook' && dish.cookMethod !== 'board'
@@ -433,8 +467,6 @@ export class CookingDirector {
     r.skilletButterPool.visible = stageKey === 'cook' && dish.cookMethod === 'skillet';
     r.skilletButterPool.scale.setScalar(1);
 
-    this.configureGarnishes(dish, stageKey === 'plated');
-
     if (stageKey === 'pack') {
       this.setCookUniform(0);
       r.foodPieces.forEach((p) => {
@@ -444,7 +476,8 @@ export class CookingDirector {
         p.scale.setScalar(0.8);
       });
     } else if (stageKey === 'cook') {
-      this.setCookUniform(0.92);
+      // Step 2 (index 1) shows raw/starting to heat; Step 3 (index 2) shows nearly golden cooked!
+      this.setCookUniform(clampedIdx === 1 ? 0.22 : 0.94);
       const targets = getCookTargets(dish);
       r.foodPieces.forEach((p, idx) => {
         const t = targets[idx] ?? targets[0];
@@ -461,22 +494,22 @@ export class CookingDirector {
         p.visible = true;
         p.position.set(t.x, t.y, t.z);
         p.rotation.set(t.rx ?? 0, t.ry, t.rz ?? 0);
-        p.scale.setScalar(t.scale);
+        const sy = dish.id === 'testo-sloenoe' ? t.scale * 1.38 : t.scale;
+        p.scale.set(t.scale, sy, t.scale);
       });
+      this.stage.placeSurfaceSnappedGarnishes(dish, r.foodPieces);
     }
 
     Object.assign(this.stage.camState, CAMERA_VANTAGES[stageKey]);
     this.callbacks.onStageChange(stageKey);
-    this.callbacks.onProgress(
-      stageKey === 'pack' ? 0 : stageKey === 'cook' ? 0.55 : 1,
-      stageKey === 'pack' ? 'Фирменная упаковка Айнуша' : stageKey === 'cook' ? dish.cookMethodLabel : 'Подача на стол',
-    );
+    const progressVal = clampedIdx === 0 ? 0.08 : clampedIdx === 1 ? 0.36 : clampedIdx === 2 ? 0.68 : 1.0;
+    this.callbacks.onProgress(progressVal, step.title, clampedIdx);
   }
 
   playFullCookingFilm(dish: DishProduct) {
     this.killActive();
     if (this.reducedMotion) {
-      this.jumpToStage(dish, 'plated');
+      this.jumpToRecipeStep(dish, 3);
       this.callbacks.onComplete();
       return;
     }
@@ -488,8 +521,7 @@ export class CookingDirector {
 
     const r = this.stage.rig;
     this.stage.resetDragSpring();
-    this.configureGarnishes(dish, false);
-    // Start 100% RAW FROZEN (pale matte flour-dusted!) so color transformation is unmistakable!
+    this.stage.clearDynamicGarnishes();
     this.setCookUniform(0.0);
 
     r.pouchGroup.position.set(ZONE_X.pack, 0, 0);
@@ -523,16 +555,15 @@ export class CookingDirector {
       p.scale.setScalar(0.42);
     });
 
+    // ~9.2s comfortable recipe-paced film so every single one of the 4 recipe captions is clearly readable!
     const tl = gsap.timeline({
       onUpdate: () => {
-        const p = tl.time() / (tl.duration() || 1);
-        const phaseText =
-          p < 0.25
-            ? 'Открываем пачку Айнуша…'
-            : p < 0.70
-              ? `${dish.cookMethodLabel} · ${dish.cookTemp}`
-              : 'Готово — подаём на стол!';
-        this.callbacks.onProgress(p, phaseText);
+        const t = tl.time();
+        const dur = tl.duration() || 1;
+        const p = Math.min(1, t / dur);
+        const stepIdx = t < 1.85 ? 0 : t < 3.85 ? 1 : t < 6.65 ? 2 : 3;
+        const step = dish.recipe.steps[stepIdx];
+        this.callbacks.onProgress(p, step.title, stepIdx);
       },
       onComplete: () => {
         this.callbacks.onStageChange('plated');
@@ -542,61 +573,59 @@ export class CookingDirector {
     this.activeTl = tl;
 
     // ------------------------------------------------------------------
-    // ACT 1: POUCH OPEN -> FROST PUFF -> RAW PIECES LAUNCH OUT
+    // STEP 1 (0.0s .. 1.85s): OPEN AUTHENTIC GLOSSY @AINUSHAA.KZ POUCH
     // ------------------------------------------------------------------
     this.callbacks.onStageChange('pack');
     Object.assign(this.stage.camState, CAMERA_VANTAGES.pack);
 
-    // Anticipation squash
-    tl.to(r.pouchGroup.scale, { x: 1.045, y: 0.94, z: 1.04, duration: 0.18, ease: 'power2.in' }, 0.32);
-    tl.to(r.pouchGroup.scale, { x: 0.98, y: 1.03, z: 0.99, duration: 0.22, ease: 'power3.out' }, 0.50);
+    // Pause briefly on the vibrant retail pouch so visitor sees the brand & reads Step 1!
+    tl.to(r.pouchGroup.scale, { x: 1.04, y: 0.95, z: 1.04, duration: 0.20, ease: 'power2.in' }, 0.85);
+    tl.to(r.pouchGroup.scale, { x: 0.98, y: 1.03, z: 0.99, duration: 0.24, ease: 'power3.out' }, 1.05);
 
-    // Tear strip peels smoothly off
-    tl.to(r.pouchTearStrip.rotation, { z: -2.15, x: 0.36, y: -0.4, duration: 0.42, ease: 'power3.inOut' }, 0.46);
+    tl.to(r.pouchTearStrip.rotation, { z: -2.15, x: 0.36, y: -0.4, duration: 0.45, ease: 'power3.inOut' }, 1.02);
     tl.to(
       r.pouchTearStrip.position,
-      { x: r.pouchTearRestPos.x + 1.2, y: r.pouchTearRestPos.y + 0.82, z: r.pouchTearRestPos.z + 0.35, duration: 0.46, ease: 'power2.out' },
-      0.54,
+      { x: r.pouchTearRestPos.x + 1.25, y: r.pouchTearRestPos.y + 0.84, z: r.pouchTearRestPos.z + 0.35, duration: 0.48, ease: 'power2.out' },
+      1.10,
     );
-    tl.set(r.pouchTearStrip, { visible: false }, 1.0);
+    tl.set(r.pouchTearStrip, { visible: false }, 1.60);
+    tl.call(() => r.burst.emit(new THREE.Vector3(ZONE_X.pack, 1.98, 0.08), 'frost'), undefined, 1.16);
 
-    tl.call(() => r.burst.emit(new THREE.Vector3(ZONE_X.pack, 1.92, 0.08), 'frost'), undefined, 0.58);
+    tl.to(r.pouchGroup.rotation, { z: -0.42, x: 0.08, duration: 0.48, ease: 'power3.out' }, 1.32);
+    tl.to(r.pouchGroup.position, { y: 0.36, x: ZONE_X.pack + 0.35, duration: 0.48, ease: 'power3.out' }, 1.32);
 
-    // Pouch leans smoothly right as pieces emerge
-    tl.to(r.pouchGroup.rotation, { z: -0.42, x: 0.08, duration: 0.46, ease: 'power3.out' }, 0.65);
-    tl.to(r.pouchGroup.position, { y: 0.36, x: ZONE_X.pack + 0.35, duration: 0.46, ease: 'power3.out' }, 0.65);
-
-    // Ignite stove
+    // ------------------------------------------------------------------
+    // STEP 2 (1.85s .. 3.85s): HEAT COOKWARE & DROP FROZEN PIECES IN!
+    // ------------------------------------------------------------------
     if (dish.cookMethod === 'hearth') {
-      tl.to(r.hearthUniforms.uHeat, { value: 0.95, duration: 0.8, ease: 'power2.out' }, 0.9);
+      tl.to(r.hearthUniforms.uHeat, { value: 0.95, duration: 0.85, ease: 'power2.out' }, 1.65);
     } else if (dish.cookMethod !== 'board') {
-      tl.to(r.flameUniforms.uHeat, { value: 0.96, duration: 0.75, ease: 'power2.out' }, 0.88);
+      tl.to(r.flameUniforms.uHeat, { value: 0.96, duration: 0.80, ease: 'power2.out' }, 1.62);
     }
 
     if (dish.cookMethod === 'skillet') {
-      tl.set(r.skilletButterCube, { visible: true }, 0.88);
-      tl.fromTo(r.skilletButterCube.position, { x: 0.05, y: 1.4, z: 0.04 }, { x: 0, y: 0.16, z: 0, duration: 0.34, ease: 'power3.in' }, 0.88);
-      tl.to(r.skilletButterCube.scale, { x: 2.2, y: 0.12, z: 2.2, duration: 0.55, ease: 'power2.out' }, 1.22);
-      tl.set(r.skilletButterCube, { visible: false }, 1.76);
-      tl.set(r.skilletButterPool, { visible: true }, 1.20);
-      tl.fromTo(r.skilletButterPool.scale, { x: 0.12, y: 0.12, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.65, ease: 'expo.out' }, 1.20);
+      tl.set(r.skilletButterCube, { visible: true }, 1.68);
+      tl.fromTo(r.skilletButterCube.position, { x: 0.05, y: 1.4, z: 0.04 }, { x: 0, y: 0.16, z: 0, duration: 0.34, ease: 'power3.in' }, 1.68);
+      tl.to(r.skilletButterCube.scale, { x: 2.1, y: 0.12, z: 2.1, duration: 0.55, ease: 'power2.out' }, 2.02);
+      tl.set(r.skilletButterCube, { visible: false }, 2.55);
+      tl.set(r.skilletButterPool, { visible: true }, 2.00);
+      tl.fromTo(r.skilletButterPool.scale, { x: 0.12, y: 0.12, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.65, ease: 'expo.out' }, 2.00);
     }
 
-    // Continuous smooth camera glide from Pouch -> Stove
-    tl.to(this.stage.camState, { ...CAMERA_VANTAGES.cook, duration: 1.35, ease: 'expo.out' }, 0.92);
+    tl.to(this.stage.camState, { ...CAMERA_VANTAGES.cook, duration: 1.45, ease: 'expo.out' }, 1.72);
 
-    const launchBase = 0.76;
-    const totalStagger = Math.min(0.44, r.foodPieces.length * 0.055);
+    const launchBase = 1.56;
+    const totalStagger = Math.min(0.46, r.foodPieces.length * 0.055);
     r.foodPieces.forEach((piece, idx) => {
       const target = cookTargets[idx] ?? cookTargets[0];
       const delay = launchBase + (r.foodPieces.length > 1 ? (idx / (r.foodPieces.length - 1)) * totalStagger : 0);
-      const flightDur = 0.78;
-      const startPos = new THREE.Vector3(ZONE_X.pack + 0.55, 2.02, ((idx % 3) - 1) * 0.14);
-      const apexY = 3.25 + (idx % 3) * 0.24;
+      const flightDur = 0.82;
+      const startPos = new THREE.Vector3(ZONE_X.pack + 0.55, 2.05, ((idx % 3) - 1) * 0.14);
+      const apexY = 3.25 + (idx % 3) * 0.22;
       const arcProxy = { t: 0 };
 
       tl.set(piece, { visible: true }, delay);
-      tl.to(piece.scale, { x: target.scale, y: target.scale, z: target.scale, duration: 0.26, ease: 'power2.out' }, delay);
+      tl.to(piece.scale, { x: target.scale, y: target.scale, z: target.scale, duration: 0.28, ease: 'power2.out' }, delay);
       tl.to(
         arcProxy,
         {
@@ -614,9 +643,9 @@ export class CookingDirector {
               inv * inv * startPos.z + 2 * inv * t * midZ + t * t * target.z,
             );
             piece.rotation.set(
-              (1 - t) * (idx + 1) * 1.2,
-              target.ry + (1 - t) * 2.0,
-              (1 - t) * (idx % 2 === 0 ? 0.9 : -0.9),
+              (1 - t) * (idx + 1) * 1.1,
+              target.ry + (1 - t) * 1.8,
+              (1 - t) * (idx % 2 === 0 ? 0.8 : -0.8),
             );
           },
         },
@@ -635,50 +664,49 @@ export class CookingDirector {
       }
     });
 
-    tl.to(r.pouchGroup.rotation, { z: 0, x: 0, duration: 0.55, ease: 'expo.out' }, 1.6);
-    tl.to(r.pouchGroup.position, { y: 0, x: ZONE_X.pack, duration: 0.55, ease: 'expo.out' }, 1.6);
+    tl.to(r.pouchGroup.rotation, { z: 0, x: 0, duration: 0.55, ease: 'expo.out' }, 2.45);
+    tl.to(r.pouchGroup.position, { y: 0, x: ZONE_X.pack, duration: 0.55, ease: 'expo.out' }, 2.45);
 
     // ------------------------------------------------------------------
-    // ACT 2: REAL VISIBLE COLOR, GLOSS & VOLUME TRANSFORMATION ON STOVE!
+    // STEP 3 (3.85s .. 6.65s): VISIBLE RAW -> GOLDEN COOKED TRANSFORMATION!
     // ------------------------------------------------------------------
-    tl.call(() => this.callbacks.onStageChange('cook'), undefined, 2.05);
+    tl.call(() => this.callbacks.onStageChange('cook'), undefined, 2.95);
 
-    // Pause 0.25s while pieces sit pale & raw, THEN transform visibly from raw (0.0) -> golden cooked (1.0)!
     tl.to(
       cookProxy,
       {
         value: 1.0,
-        duration: 2.35,
+        duration: 2.75,
         ease: 'power2.inOut',
         onUpdate: () => this.setCookUniform(cookProxy.value),
       },
-      2.25,
+      3.45,
     );
 
     if (dish.cookMethod === 'boil' || dish.cookMethod === 'kazan') {
-      tl.to(r.waterUniforms.uBoil, { value: 1.0, duration: 0.65, ease: 'power2.out' }, 1.98);
-      tl.to(r.stoveSteam, { intensity: 0.9, duration: 0.7, ease: 'power2.out' }, 2.1);
+      tl.to(r.waterUniforms.uBoil, { value: 1.0, duration: 0.7, ease: 'power2.out' }, 2.85);
+      tl.to(r.stoveSteam, { intensity: 0.9, duration: 0.7, ease: 'power2.out' }, 3.0);
       r.foodPieces.forEach((p, idx) => {
         const t = cookTargets[idx] ?? cookTargets[0];
-        tl.to(p.position, { y: t.y - 0.20, duration: 0.52, ease: 'sine.inOut' }, 2.15 + idx * 0.02);
-        tl.to(p.position, { y: t.y + 0.07, duration: 1.05, ease: 'power2.out' }, 2.90 + idx * 0.025);
-        tl.to(p.scale, { x: t.scale * 1.07, y: t.scale * 1.07, z: t.scale * 1.07, duration: 1.2 }, 2.8);
+        tl.to(p.position, { y: t.y - 0.18, duration: 0.55, ease: 'sine.inOut' }, 3.15 + idx * 0.02);
+        tl.to(p.position, { y: t.y + 0.06, duration: 1.15, ease: 'power2.out' }, 4.20 + idx * 0.025);
+        tl.to(p.scale, { x: t.scale * 1.06, y: t.scale * 1.06, z: t.scale * 1.06, duration: 1.3 }, 4.0);
       });
     } else if (dish.cookMethod === 'steam') {
-      tl.to(r.steamerLid.position, { x: 0, y: 1.51, z: 0, duration: 0.52, ease: 'power3.inOut' }, 2.25);
-      tl.to(r.stoveSteam, { intensity: 1.15, duration: 0.55, ease: 'power2.out' }, 2.65);
+      tl.to(r.steamerLid.position, { x: 0, y: 1.51, z: 0, duration: 0.55, ease: 'power3.inOut' }, 3.35);
+      tl.to(r.stoveSteam, { intensity: 1.15, duration: 0.55, ease: 'power2.out' }, 3.80);
       r.foodPieces.forEach((p, idx) => {
-        const s = (cookTargets[idx]?.scale ?? 0.94) * 1.07;
-        tl.to(p.scale, { x: s, y: s * 1.06, z: s, duration: 1.1 }, 2.8);
+        const s = (cookTargets[idx]?.scale ?? 0.90) * 1.06;
+        tl.to(p.scale, { x: s, y: s * 1.05, z: s, duration: 1.2 }, 4.0);
       });
-      tl.to(r.steamerLid.position, { x: 0.0, y: 2.18, z: -1.65, duration: 0.68, ease: 'expo.out' }, 3.85);
-      tl.to(r.steamerLid.rotation, { x: -0.24, duration: 0.68, ease: 'expo.out' }, 3.85);
+      tl.to(r.steamerLid.position, { x: 0.0, y: 2.18, z: -1.65, duration: 0.70, ease: 'expo.out' }, 5.45);
+      tl.to(r.steamerLid.rotation, { x: -0.24, duration: 0.70, ease: 'expo.out' }, 5.45);
     } else if (dish.cookMethod === 'skillet') {
-      tl.to(r.stoveSteam, { intensity: 0.45, duration: 0.5 }, 2.15);
+      tl.to(r.stoveSteam, { intensity: 0.45, duration: 0.5 }, 3.15);
       r.foodPieces.forEach((p, idx) => {
         const t = cookTargets[idx] ?? cookTargets[0];
-        const flipAt = 2.95 + idx * 0.075;
-        tl.to(p.position, { y: t.y + 0.95, duration: 0.28, ease: 'power2.out' }, flipAt);
+        const flipAt = 4.45 + idx * 0.085;
+        tl.to(p.position, { y: t.y + 0.92, duration: 0.28, ease: 'power2.out' }, flipAt);
         tl.to(p.position, { y: t.y, duration: 0.26, ease: 'power2.in' }, flipAt + 0.28);
         tl.to(p.rotation, { x: Math.PI * 2, duration: 0.52, ease: 'power2.inOut' }, flipAt);
         if (idx === 0 || idx === 2) {
@@ -686,32 +714,32 @@ export class CookingDirector {
         }
       });
     } else if (dish.cookMethod === 'hearth') {
-      tl.to(r.hearthUniforms.uHeat, { value: 1.25, duration: 0.8 }, 2.15);
-      tl.to(r.stoveSteam, { intensity: 0.36, duration: 0.6 }, 2.45);
+      tl.to(r.hearthUniforms.uHeat, { value: 1.2, duration: 0.8 }, 3.15);
+      tl.to(r.stoveSteam, { intensity: 0.36, duration: 0.6 }, 3.45);
       r.foodPieces.forEach((p, idx) => {
-        const s = cookTargets[idx]?.scale ?? 0.8;
-        const puffY = dish.id === 'testo-sloenoe' ? s * 1.65 : s * 1.20;
-        tl.to(p.scale, { x: s * 1.05, y: puffY, z: s * 1.05, duration: 1.55, ease: 'power2.out' }, 2.4 + idx * 0.05);
+        const s = cookTargets[idx]?.scale ?? 0.76;
+        const puffY = dish.id === 'testo-sloenoe' ? s * 1.48 : s * 1.15;
+        tl.to(p.scale, { x: s * 1.04, y: puffY, z: s * 1.04, duration: 1.65, ease: 'power2.out' }, 3.6 + idx * 0.05);
       });
     }
 
     // ------------------------------------------------------------------
-    // STILLNESS BEAT (0.42s) -> ACT 3: SUNLIT DINING TABLE PLATING!
+    // STILLNESS BEAT (0.45s) -> STEP 4 (6.65s .. 9.2s): TABLE PLATING & BOTANICAL GARNISH!
     // ------------------------------------------------------------------
-    tl.to(r.flameUniforms.uHeat, { value: 0.14, duration: 0.6 }, 4.78);
-    tl.to(r.hearthUniforms.uHeat, { value: 0.14, duration: 0.6 }, 4.78);
-    tl.to(r.stoveSteam, { intensity: 0.15, duration: 0.7 }, 4.82);
+    tl.to(r.flameUniforms.uHeat, { value: 0.12, duration: 0.6 }, 6.50);
+    tl.to(r.hearthUniforms.uHeat, { value: 0.12, duration: 0.6 }, 6.50);
+    tl.to(r.stoveSteam, { intensity: 0.14, duration: 0.7 }, 6.55);
 
-    tl.to(this.stage.camState, { ...CAMERA_VANTAGES.plated, duration: 1.25, ease: 'expo.out' }, 4.85);
+    tl.to(this.stage.camState, { ...CAMERA_VANTAGES.plated, duration: 1.32, ease: 'expo.out' }, 6.65);
 
-    const plateBase = 4.92;
-    const plateStagger = Math.min(0.4, r.foodPieces.length * 0.048);
+    const plateBase = 6.72;
+    const plateStagger = Math.min(0.42, r.foodPieces.length * 0.048);
     r.foodPieces.forEach((piece, idx) => {
       const src = cookTargets[idx] ?? cookTargets[0];
       const dst = platedTargets[idx] ?? platedTargets[0];
       const delay = plateBase + (r.foodPieces.length > 1 ? (idx / (r.foodPieces.length - 1)) * plateStagger : 0);
-      const dur = 0.72;
-      const apexY = Math.max(src.y, dst.y) + 1.45 + (idx % 3) * 0.15;
+      const dur = 0.75;
+      const apexY = Math.max(src.y, dst.y) + 1.40 + (idx % 3) * 0.14;
       const arcProxy = { t: 0 };
 
       tl.to(
@@ -724,7 +752,7 @@ export class CookingDirector {
             const t = arcProxy.t;
             const inv = 1 - t;
             const midX = (src.x + dst.x) * 0.5;
-            const midZ = (src.z + dst.z) * 0.5 + 0.16;
+            const midZ = (src.z + dst.z) * 0.5 + 0.15;
             piece.position.set(
               inv * inv * src.x + 2 * inv * t * midX + t * t * dst.x,
               inv * inv * src.y + 2 * inv * t * apexY + t * t * dst.y,
@@ -735,81 +763,29 @@ export class CookingDirector {
         },
         delay,
       );
-      const finalScaleY = dish.id === 'testo-sloenoe' ? dst.scale * 1.45 : dst.scale;
+      const finalScaleY = dish.id === 'testo-sloenoe' ? dst.scale * 1.38 : dst.scale;
       tl.to(piece.scale, { x: dst.scale, y: finalScaleY, z: dst.scale, duration: 0.45, ease: 'power2.out' }, delay);
     });
 
-    const garnishAt = 5.75;
+    const garnishAt = 7.95;
     tl.call(() => this.animateGarnishDrop(dish), undefined, garnishAt);
     if (dish.cookMethod !== 'board') {
       tl.to(r.tableSteam, { intensity: 0.55, duration: 0.8 }, garnishAt + 0.08);
     }
-    tl.to({}, { duration: 0.5 }, garnishAt + 0.25);
-  }
-
-  private configureGarnishes(dish: DishProduct, visible: boolean) {
-    const r = this.stage.rig;
-    r.tableButter.visible = false;
-    r.tableHerb.visible = false;
-    r.tableBerries.visible = false;
-    r.tableOnion.visible = false;
-    r.tableHoneyPool.visible = false;
-    if (!visible) return;
-
-    if (dish.garnishType === 'butter_dill') {
-      r.tableButter.visible = true;
-      r.tableButter.position.set(0.08, 0.64, 0.06);
-      r.tableButter.rotation.set(0.12, 0.4, -0.14);
-      r.tableButter.scale.set(1.05, 0.85, 1.05);
-      r.tableHerb.visible = true;
-      r.tableHerb.position.set(-0.04, 0.65, -0.02);
-      r.tableHerb.scale.setScalar(1.1);
-    } else if (dish.garnishType === 'herb_pepper') {
-      r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.0, dish.id === 'testo-pizza' ? 0.24 : 0.50, 0.0);
-      r.tableHerb.scale.setScalar(1.05);
-    } else if (dish.garnishType === 'berries_honey') {
-      // REAL-SCALE multi-drupelet berries nestled FIRMLY on top of hero syrnik (top Y = 0.362 + 0.261 = 0.623 -> sit at 0.618!)
-      r.tableBerries.visible = true;
-      r.tableBerries.position.set(0.0, 0.618, 0.02);
-      r.tableBerries.scale.setScalar(1.0);
-      r.tableHoneyPool.visible = false;
-    } else if (dish.garnishType === 'onion_butter') {
-      // Delicate curved translucent golden sautéed onion half-rings resting snugly on vareniki!
-      r.tableOnion.visible = true;
-      r.tableOnion.position.set(0.0, 0.64, 0.0);
-      r.tableOnion.scale.setScalar(1.32);
-      r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.03, 0.66, 0.03);
-      r.tableHerb.scale.setScalar(0.95);
-    } else if (dish.garnishType === 'sorpa_onion') {
-      r.tableOnion.visible = true;
-      r.tableOnion.position.set(0.0, 0.29, 0.0);
-      r.tableOnion.scale.setScalar(1.45);
-      r.tableHerb.visible = true;
-      r.tableHerb.position.set(-0.04, 0.31, 0.03);
-      r.tableHerb.scale.setScalar(1.1);
-    } else if (dish.garnishType === 'broth_herb') {
-      r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.0, 0.56, 0.0);
-      r.tableHerb.scale.setScalar(1.15);
-    }
+    tl.to({}, { duration: 1.1 }, garnishAt + 0.15);
   }
 
   private animateGarnishDrop(dish: DishProduct) {
-    this.configureGarnishes(dish, true);
-    const r = this.stage.rig;
-    [r.tableButter, r.tableHerb, r.tableBerries, r.tableOnion]
-      .filter((g) => g.visible)
-      .forEach((g, i) => {
-        const finalY = g.position.y;
-        gsap.fromTo(g.position, { y: finalY + 0.72 }, { y: finalY, duration: 0.42, delay: i * 0.08, ease: 'power3.out' });
-        const { x: sx, y: sy, z: sz } = g.scale;
-        gsap.fromTo(g.scale, { x: sx * 0.3, y: sy * 0.3, z: sz * 0.3 }, { x: sx, y: sy, z: sz, duration: 0.42, delay: i * 0.08, ease: 'expo.out' });
-      });
-    if (r.tableHoneyPool.visible) {
-      gsap.fromTo(r.tableHoneyPool.scale, { x: 0.1, y: 0.1, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'expo.out' });
-    }
+    this.stage.placeSurfaceSnappedGarnishes(dish, this.stage.rig.foodPieces);
+    const items = this.stage.rig.dynamicGarnishGroup.children;
+    items.forEach((item, i) => {
+      const targetY = item.position.y;
+      gsap.fromTo(
+        item.position,
+        { y: targetY + 0.42 },
+        { y: targetY, duration: 0.36, delay: Math.min(0.28, i * 0.03), ease: 'power3.out' },
+      );
+    });
   }
 
   dispose() {

@@ -92,6 +92,11 @@ async function run() {
     await page.screenshot({ path: path.join(SHOTS, 'v2_02_desktop_catalog.png') });
     console.log('[SHOT] v2_02_desktop_catalog.png');
 
+    await page.locator('#recipes').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'v2_02r_desktop_recipes.png') });
+    console.log('[SHOT] v2_02r_desktop_recipes.png');
+
     await page.locator('#sets').scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(SHOTS, 'v2_02b_desktop_sets_about.png') });

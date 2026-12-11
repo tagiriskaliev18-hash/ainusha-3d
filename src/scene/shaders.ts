@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CookMethod } from '../data/products';
 
 /**
- * Vivid Gas Burner Flame Ring — visible blue gas core with flickering warm orange/gold tips.
+ * Vivid Gas Burner Flame Ring — visible blue gas core with flickering warm amber tips.
  */
 export function createGasFlameMesh(): {
   mesh: THREE.Mesh;
@@ -12,7 +12,7 @@ export function createGasFlameMesh(): {
     uTime: { value: 0 },
     uHeat: { value: 0 },
   };
-  const geo = new THREE.CylinderGeometry(1.12, 0.84, 0.44, 56, 8, true);
+  const geo = new THREE.CylinderGeometry(1.12, 0.84, 0.44, 48, 6, true);
   geo.translate(0, 0.14, 0);
 
   const mat = new THREE.ShaderMaterial({
@@ -69,7 +69,7 @@ export function createBoilingWaterMesh(radius = 1.07): {
     uTime: { value: number };
     uBoil: { value: number };
     uSplash: { value: number };
-    uBrothMode: { value: number }; // 0 = clear salted water, 1 = crimson lagman broth, 2 = golden sorpa
+    uBrothMode: { value: number };
   };
 } {
   const uniforms = {
@@ -78,7 +78,7 @@ export function createBoilingWaterMesh(radius = 1.07): {
     uSplash: { value: 0 },
     uBrothMode: { value: 0 },
   };
-  const geo = new THREE.CircleGeometry(radius, 48);
+  const geo = new THREE.CircleGeometry(radius, 40);
   geo.rotateX(-Math.PI / 2);
 
   const mat = new THREE.ShaderMaterial({
@@ -94,11 +94,11 @@ export function createBoilingWaterMesh(radius = 1.07): {
         vUv = uv;
         vec3 p = position;
         float r = length(p.xz);
-        float ripple = sin(r * 18.0 - uTime * 9.0) * 0.048 * uSplash * exp(-r * 1.1);
+        float ripple = sin(r * 18.0 - uTime * 9.0) * 0.045 * uSplash * exp(-r * 1.1);
         float boil = (
           sin(p.x * 11.0 + uTime * 8.2) * cos(p.z * 10.5 - uTime * 7.4) +
           0.55 * sin((p.x + p.z) * 17.0 - uTime * 12.5)
-        ) * 0.028 * uBoil;
+        ) * 0.025 * uBoil;
         p.y += ripple + boil;
         vHeight = ripple + boil;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -123,8 +123,8 @@ export function createBoilingWaterMesh(radius = 1.07): {
         vec2 uv = (vUv - 0.5) * 2.0;
         float r = length(uv);
         vec3 waterCol = mix(vec3(0.45, 0.62, 0.68), vec3(0.72, 0.82, 0.85), smoothstep(0.25, 0.95, r));
-        vec3 crimsonBroth = mix(vec3(0.56, 0.11, 0.025), vec3(0.82, 0.24, 0.05), smoothstep(0.1, 0.9, r));
-        vec3 goldenSorpa = mix(vec3(0.78, 0.54, 0.14), vec3(0.92, 0.72, 0.28), smoothstep(0.1, 0.9, r));
+        vec3 crimsonBroth = mix(vec3(0.48, 0.08, 0.02), vec3(0.78, 0.20, 0.04), smoothstep(0.1, 0.9, r));
+        vec3 goldenSorpa = mix(vec3(0.76, 0.50, 0.12), vec3(0.92, 0.70, 0.24), smoothstep(0.1, 0.9, r));
 
         vec3 base = waterCol;
         if (uBrothMode > 0.5 && uBrothMode < 1.5) base = crimsonBroth;
@@ -141,7 +141,7 @@ export function createBoilingWaterMesh(radius = 1.07): {
         vec3 col = mix(base, foamCol, clamp(bubbles * 0.70 + rimFoam * 0.52 + splashRing, 0.0, 0.92));
         col += vec3(1.0, 0.96, 0.90) * spec;
 
-        gl_FragColor = vec4(col, clamp(0.88 + bubbles * 0.12, 0.0, 0.98));
+        gl_FragColor = vec4(col, clamp(0.90 + bubbles * 0.10, 0.0, 0.98));
       }
     `,
   });
@@ -177,8 +177,8 @@ export function createHearthEmberMesh(): {
         float rad = length(c * vec2(1.0, 1.2));
         float pulse = 0.88 + 0.12 * sin(uTime * 4.2 + c.x * 9.0);
         float glow = (1.0 - smoothstep(0.12, 0.55, rad)) * pulse * uHeat;
-        vec3 col = mix(vec3(1.1, 0.30, 0.04), vec3(1.6, 0.72, 0.18), glow);
-        gl_FragColor = vec4(col, glow * 0.58);
+        vec3 col = mix(vec3(1.1, 0.30, 0.04), vec3(1.5, 0.68, 0.16), glow);
+        gl_FragColor = vec4(col, glow * 0.45);
       }
     `,
   });
@@ -186,7 +186,7 @@ export function createHearthEmberMesh(): {
 }
 
 /**
- * Delicate translucent curling sunlit steam wisps (reads crisply against a bright kitchen wall!).
+ * Delicate translucent curling sunlit steam wisps (reads crisply against a bright sunlit kitchen!).
  */
 export class SteamEmitter {
   readonly group = new THREE.Group();
@@ -197,7 +197,7 @@ export class SteamEmitter {
   spread = 0.52;
   height = 1.9;
 
-  constructor(count = 20) {
+  constructor(count = 16) {
     const tex = createSoftPuffTexture();
     this.material = new THREE.SpriteMaterial({
       map: tex,
@@ -212,7 +212,7 @@ export class SteamEmitter {
       this.seeds.push({
         phase: i / count,
         speed: 0.38 + (i % 5) * 0.06,
-        radius: 0.12 + ((i * 37) % 100) / 100 * 0.8,
+        radius: 0.12 + (((i * 37) % 100) / 100) * 0.78,
         angle: i * 2.39996,
         baseScale: 0.36 + (i % 4) * 0.12,
       });
@@ -237,7 +237,7 @@ export class SteamEmitter {
       const grow = seed.baseScale * (0.55 + t * 1.35);
       s.scale.set(grow, grow * 1.2, 1);
       const fade = Math.sin(t * Math.PI);
-      (s.material as THREE.SpriteMaterial).opacity = fade * fade * 0.24 * this.intensity;
+      (s.material as THREE.SpriteMaterial).opacity = fade * fade * 0.28 * this.intensity;
     }
   }
 
@@ -254,8 +254,8 @@ function createSoftPuffTexture(): THREE.CanvasTexture {
   c.height = 128;
   const ctx = c.getContext('2d')!;
   const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
-  g.addColorStop(0.45, 'rgba(255, 252, 246, 0.42)');
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.84)');
+  g.addColorStop(0.45, 'rgba(255, 252, 246, 0.44)');
   g.addColorStop(0.8, 'rgba(255, 250, 242, 0.10)');
   g.addColorStop(1, 'rgba(255, 250, 242, 0)');
   ctx.fillStyle = g;
@@ -271,9 +271,9 @@ export class BurstParticles {
   private readonly dummy = new THREE.Object3D();
   private readonly particles: Array<{ pos: THREE.Vector3; vel: THREE.Vector3; life: number; maxLife: number; size: number }> = [];
 
-  constructor(count = 44) {
+  constructor(count = 36) {
     this.count = count;
-    const geo = new THREE.SphereGeometry(0.03, 6, 6);
+    const geo = new THREE.SphereGeometry(0.028, 6, 6);
     const mat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.35, transparent: true, opacity: 0.9 });
     this.mesh = new THREE.InstancedMesh(geo, mat, count);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -286,17 +286,17 @@ export class BurstParticles {
   emit(origin: THREE.Vector3, kind: 'frost' | 'splash' | 'sizzle') {
     const mat = this.mesh.material as THREE.MeshStandardMaterial;
     mat.color.set(kind === 'frost' ? '#FFFDF8' : kind === 'splash' ? '#D6EFF8' : '#F4B028');
-    mat.roughness = kind === 'frost' ? 0.88 : 0.12;
+    mat.roughness = kind === 'frost' ? 0.88 : 0.14;
 
     for (let i = 0; i < this.count; i++) {
       const p = this.particles[i];
       const ang = (i / this.count) * Math.PI * 2 + Math.random() * 0.5;
-      const spd = kind === 'splash' ? 1.1 + Math.random() * 1.7 : 0.65 + Math.random() * 1.3;
+      const spd = kind === 'splash' ? 1.1 + Math.random() * 1.6 : 0.65 + Math.random() * 1.2;
       p.pos.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 0.24, (Math.random() - 0.3) * 0.14, (Math.random() - 0.5) * 0.24));
-      p.vel.set(Math.cos(ang) * spd, (kind === 'splash' ? 2.4 : 1.35) + Math.random() * 1.6, Math.sin(ang) * spd);
-      p.maxLife = kind === 'frost' ? 0.8 + Math.random() * 0.35 : 0.45 + Math.random() * 0.3;
+      p.vel.set(Math.cos(ang) * spd, (kind === 'splash' ? 2.3 : 1.3) + Math.random() * 1.5, Math.sin(ang) * spd);
+      p.maxLife = kind === 'frost' ? 0.78 + Math.random() * 0.35 : 0.45 + Math.random() * 0.28;
       p.life = p.maxLife;
-      p.size = 0.55 + Math.random() * 0.85;
+      p.size = 0.52 + Math.random() * 0.8;
     }
     this.mesh.visible = true;
   }
@@ -338,10 +338,11 @@ export interface CookUniformHandle {
 }
 
 /**
- * REAL-TIME DUAL-TEXTURE RAW -> COOKED PBR TRANSFORMER!
- * Smoothly morphs the 3D food mesh from pale powdery frosted raw dough (uCook = 0)
- * into vivid, deeply caramelized / flaky golden / buttered glistening cooked food (uCook = 1)
- * using real paired procedural photographic albedo maps + dramatic roughness drop!
+ * HIGH-CONTRAST DUAL-TEXTURE RAW -> COOKED CULINARY PBR SHADER (ZERO MOBILE FPS COST!)
+ * - Morphs smoothly from matte flour-dusted raw frozen dough (uCook = 0) into deeply detailed,
+ *   high-contrast caramelized/flaky/butter-glazed cooked food (uCook = 1).
+ * - Adds micro-contrast curve + warm culinary subsurface scatter + directional butter/oil sheen
+ *   so steamed pleats, seared syrniki crusts & crispy samsa layers POP cleanly on iPhone & desktop!
  */
 export function attachDualCookShader(
   material: THREE.MeshStandardMaterial,
@@ -353,7 +354,7 @@ export function attachDualCookShader(
   const handle: CookUniformHandle = { uCook: { value: 0 } };
   material.map = rawMap;
   material.bumpMap = bumpMap;
-  material.bumpScale = method === 'skillet' || method === 'hearth' ? 0.028 : 0.012;
+  material.bumpScale = method === 'skillet' || method === 'hearth' ? 0.036 : 0.018;
   material.color.set('#FFFFFF');
 
   const isSear = method === 'skillet' ? 1.0 : method === 'hearth' ? 2.0 : method === 'kazan' ? 3.0 : 0.0;
@@ -364,7 +365,10 @@ export function attachDualCookShader(
     shader.uniforms.uCookMode = { value: isSear };
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vObjNormal;\nvarying vec2 vFoodUv;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vObjNormal;\nvarying vec2 vFoodUv;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`,
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -393,41 +397,47 @@ export function attachDualCookShader(
         vec4 cookedSample = texture2D(uCookedMap, vFoodUv);
         float cT = smoothstep(0.04, 0.98, uCook);
         if (uCookMode > 0.5 && uCookMode < 1.5) {
-          // SYRNIKI: rich golden-butter warm side + deep caramelized Maillard crust over top & rounded shoulder!
-          float flatFace = smoothstep(0.16, 0.65, abs(vObjNormal.y));
-          vec3 warmSide = mix(diffuseColor.rgb, vec3(0.56, 0.36, 0.11), cT * 0.88);
+          // SYRNIKI: warm creamy-gold cottage-cheese sides + rich caramelized seared top crust!
+          float flatFace = smoothstep(0.20, 0.68, abs(vObjNormal.y));
+          vec3 warmSide = mix(diffuseColor.rgb, vec3(0.76, 0.56, 0.24), cT * 0.86);
           diffuseColor.rgb = mix(warmSide, cookedSample.rgb, cT * flatFace);
         } else {
-          // ALL OTHER DISHES: unmistakable vivid shift from pale frosted raw -> rich appetizing cooked!
           diffuseColor.rgb = mix(diffuseColor.rgb, cookedSample.rgb, cT);
         }
-        // Subtle warm saturation & contrast boost on cooked surfaces so food looks genuinely mouth-watering!
+        // Natural warm photographic micro-contrast (calibrated for AgX without red oversaturation!)
+        vec3 centered = diffuseColor.rgb - vec3(0.5);
+        diffuseColor.rgb = clamp(vec3(0.5) + centered * (1.0 + 0.08 * cT), 0.0, 1.0);
         float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-        diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.0 + 0.22 * cT);`,
+        diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.0 + 0.10 * cT);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float rawRough = 0.94;
-        float cookedRough = (uCookMode > 0.5 && uCookMode < 1.5) ? 0.32 : (uCookMode > 1.5 && uCookMode < 2.5) ? 0.22 : 0.14;
+        float rawRough = 0.95;
+        // Syrniki: velvety seared crust (0.42); Samsa: flaky satin-gloss egg wash (0.28);
+        // Boiled/steamed buttered dough: soft warm butter sheen (0.26 — NEVER wet plastic!)
+        float cookedRough = (uCookMode > 0.5 && uCookMode < 1.5) ? 0.42
+                          : (uCookMode > 1.5 && uCookMode < 2.5) ? 0.28
+                          : (uCookMode > 2.5) ? 0.18
+                          : 0.26;
         roughnessFactor = mix(rawRough, cookedRough, smoothstep(0.12, 0.95, uCook));`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        // JUICY CULINARY SUBSURFACE SCATTERING & WARM BUTTER/OIL RIM SHEEN (zero FPS cost!)
+        // Warm culinary subsurface translucency (thin steamed dough & golden baked edges!)
         vec3 viewDirW = normalize(cameraPosition - vWorldPos);
         vec3 nW = normalize(vWorldNorm);
-        vec3 sunDirW = normalize(vec3(-0.48, 0.72, 0.50));
-        float rimF = pow(1.0 - max(0.0, dot(viewDirW, nW)), 2.6);
-        float backScatter = pow(max(0.0, dot(viewDirW, -sunDirW) * 0.5 + 0.5), 2.2) * (0.35 + 0.65 * rimF);
-        vec3 sssTint = (uCookMode > 1.5 && uCookMode < 2.5) ? vec3(0.38, 0.16, 0.03)
-                     : (uCookMode > 2.5) ? vec3(0.42, 0.14, 0.02)
-                     : vec3(0.32, 0.22, 0.07);
-        totalEmissiveRadiance += sssTint * backScatter * smoothstep(0.15, 1.0, uCook) * 0.24;`,
+        vec3 sunDirW = normalize(vec3(-0.54, 0.62, 0.56));
+        float rimF = pow(1.0 - max(0.0, dot(viewDirW, nW)), 2.8);
+        float backScatter = pow(max(0.0, dot(viewDirW, -sunDirW) * 0.5 + 0.5), 2.0) * (0.28 + 0.72 * rimF);
+        vec3 sssTint = (uCookMode > 1.5 && uCookMode < 2.5) ? vec3(0.32, 0.20, 0.06)
+                     : (uCookMode > 2.5) ? vec3(0.36, 0.16, 0.04)
+                     : vec3(0.28, 0.21, 0.08);
+        totalEmissiveRadiance += sssTint * backScatter * smoothstep(0.18, 1.0, uCook) * 0.16;`,
       );
   };
-  material.customProgramCacheKey = () => `ainusha-dual-cook-v4-sss-${method}`;
+  material.customProgramCacheKey = () => `ainusha-dual-cook-v5-contrast-${method}`;
   material.needsUpdate = true;
   return handle;
 }

@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BookOpen,
+  ChefHat,
   Clock,
   CreditCard,
   ExternalLink,
+  Flame,
   Instagram,
   MapPin,
   MessageCircle,
@@ -11,6 +14,7 @@ import {
   Play,
   Sparkles,
   Truck,
+  Users,
 } from 'lucide-react';
 import {
   buildWhatsAppInquiryUrl,
@@ -19,6 +23,7 @@ import {
   formatTenge,
   getDishById,
   SHOP_INFO,
+  type DishId,
   type DishProduct,
   type ProductCategory,
 } from './data/products';
@@ -36,6 +41,7 @@ declare global {
 export const App: React.FC = () => {
   const initialUrl = useRef(parseUrlState(window.location.search));
   const [filter, setFilter] = useState<'all' | ProductCategory>('all');
+  const [selectedRecipeId, setSelectedRecipeId] = useState<DishId>('pelmeni');
   const [active3dDish, setActive3dDish] = useState<DishProduct | null>(() =>
     initialUrl.current.open3dDish ? getDishById(initialUrl.current.open3dDish) : null,
   );
@@ -54,7 +60,6 @@ export const App: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Lock background scroll while 3D cooking theater is open
   useEffect(() => {
     document.body.style.overflow = active3dDish ? 'hidden' : '';
     return () => {
@@ -67,9 +72,16 @@ export const App: React.FC = () => {
     [filter],
   );
 
+  const selectedRecipeDish = useMemo(() => getDishById(selectedRecipeId), [selectedRecipeId]);
+
   const openDishIn3D = (dish: DishProduct) => {
-    setInitial3dStage(null); // Always auto-play the full animation from opening to table!
+    setInitial3dStage(null);
     setActive3dDish(dish);
+  };
+
+  const openRecipeSection = (dish: DishProduct) => {
+    setSelectedRecipeId(dish.id);
+    document.getElementById('recipes')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   };
 
   const scrollToSection = (id: string) => {
@@ -96,6 +108,7 @@ export const App: React.FC = () => {
 
           <nav className="header-nav" aria-label="Навигация">
             <a href="#menu">Меню</a>
+            <a href="#recipes">Рецепты</a>
             <a href="#sets">Сеты</a>
             <a href="#about">О цехе</a>
             <a href="#visit">На карте</a>
@@ -110,14 +123,16 @@ export const App: React.FC = () => {
 
       <main id="top">
         {/* ============================================================
-            SECTION 1 — THE HOOK HERO (WARM, BRIGHT, INSTANTLY HUNGRY!)
+            SECTION 1 — THE HOOK HERO (WARM, BRIGHT, AUTHENTIC BRANDED PACKS!)
             ============================================================ */}
         <section className="hero-section">
           <div className="wrap hero-grid">
             <div className="hero-copy">
               <div className="halal-chip">
                 <Award size={15} strokeWidth={2.1} />
-                <span>{SHOP_INFO.halalBadge} · {SHOP_INFO.city}</span>
+                <span>
+                  {SHOP_INFO.halalBadge} · {SHOP_INFO.city}
+                </span>
               </div>
 
               <h1 className="hero-title">
@@ -126,16 +141,21 @@ export const App: React.FC = () => {
 
               <p className="hero-lead">
                 Более 45 видов пельменей, мантов, самсы, сырников и свежего теста ручной лепки в Уральске.
-                Нажмите на любое блюдо ниже — и увидите в 3D, как оно готовится от пачки до стола.
+                Нажмите «Готовить» на любом блюде — и смотрите пошаговый 3D-рецепт от пачки до стола.
               </p>
 
               <div className="hero-actions">
-                <button type="button" className="btn-primary" onClick={() => scrollToSection('menu')}>
-                  Смотреть меню в 3D
+                <button type="button" className="btn-primary btn-hero-cook" onClick={() => scrollToSection('menu')}>
+                  <Flame size={18} />
+                  <span>Готовить в 3D</span>
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => scrollToSection('recipes')}>
+                  <BookOpen size={17} />
+                  <span>Рецепты цеха</span>
                 </button>
                 <button type="button" className="btn-secondary" onClick={() => scrollToSection('visit')}>
                   <MapPin size={17} />
-                  <span>Найти магазин на карте</span>
+                  <span>На карте</span>
                 </button>
               </div>
 
@@ -158,9 +178,9 @@ export const App: React.FC = () => {
             <div className="hero-visual">
               <img
                 src={assetUrl('/images/hero-feast.jpg')}
-                alt="Горячие домашние пельмени, манты, сырники и слоёная самса Айнуша на солнечном столе"
-                width={1200}
-                height={900}
+                alt="Горячие домашние пельмени, манты, сырники и слоёная самса Айнуша с фирменными упаковками"
+                width={1024}
+                height={768}
                 fetchPriority="high"
               />
             </div>
@@ -168,8 +188,7 @@ export const App: React.FC = () => {
         </section>
 
         {/* ============================================================
-            SECTION 2 — OPEN CATALOG RIGHT ON THE FIRST PAGE!
-            Click ANY item -> automatic sunlit 3D cooking animation!
+            SECTION 2 — OPEN CATALOG WITH BIG "ГОТОВИТЬ" BUTTONS + RECIPES!
             ============================================================ */}
         <section id="menu" className="catalog-section">
           <div className="wrap">
@@ -177,7 +196,7 @@ export const App: React.FC = () => {
               <div>
                 <h2>Меню цеха «Айнуша»</h2>
                 <p className="section-lead">
-                  Кликните на карточку — пачка откроется сама, блюдо приготовится и красиво подастся на стол.
+                  Нажмите большую кнопку «Готовить» — пачка откроется сама, а 3D-кухня покажет готовку по шагам рецепта с подписями.
                 </p>
               </div>
 
@@ -226,19 +245,19 @@ export const App: React.FC = () => {
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${dish.name}, ${formatTenge(dish.price)} — посмотреть 3D-приготовление`}
+                  aria-label={`${dish.name}, ${formatTenge(dish.price)} — готовить в 3D по рецепту`}
                 >
                   <div className="dish-photo-frame">
                     <img
                       src={assetUrl(dish.image)}
-                      alt={`${dish.name} Айнуша с упаковкой`}
+                      alt={`${dish.name} с фирменной упаковкой Айнуша`}
                       loading="lazy"
-                      width={800}
-                      height={600}
+                      width={1024}
+                      height={768}
                     />
-                    <span className="dish-3d-badge">
-                      <Play size={12} fill="currentColor" />
-                      <span>3D готовка</span>
+                    <span className="dish-time-chip">
+                      <Clock size={12} />
+                      <span>{dish.cookTime}</span>
                     </span>
                   </div>
 
@@ -251,6 +270,34 @@ export const App: React.FC = () => {
                       {dish.weight} · {dish.piecesNote} · {dish.cookMethodLabel}
                     </p>
                     <p className="dish-desc">{dish.tagline}</p>
+
+                    {/* BIG, PROMINENT "ГОТОВИТЬ" BUTTON + RECIPE LINK ON EVERY CARD! */}
+                    <div className="dish-card-actions">
+                      <button
+                        type="button"
+                        className="btn-cook-big"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDishIn3D(dish);
+                        }}
+                      >
+                        <Play size={17} fill="currentColor" />
+                        <span>Готовить в 3D</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn-recipe-card"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openRecipeSection(dish);
+                        }}
+                        title={`Открыть рецепт: ${dish.name}`}
+                      >
+                        <BookOpen size={16} />
+                        <span>Рецепт</span>
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -259,7 +306,115 @@ export const App: React.FC = () => {
         </section>
 
         {/* ============================================================
-            SECTION 3 — REAL COMBO SETS & LOYALTY PROMO FROM @AINUSHAA.KZ
+            SECTION 3 — AUTHENTIC STEP-BY-STEP RECIPES FROM AINUSHA!
+            ============================================================ */}
+        <section id="recipes" className="recipes-section">
+          <div className="wrap">
+            <div className="section-head">
+              <div>
+                <h2>Рецепты от цеха «Айнуша»</h2>
+                <p className="section-lead">
+                  Проверенные домашние рецепты для каждой пачки — с точной температурой, временем и секретами наших мастеров.
+                </p>
+              </div>
+              <div className="recipe-head-badge">
+                <ChefHat size={17} />
+                <span>10 пошаговых рецептов с 3D-показом</span>
+              </div>
+            </div>
+
+            {/* Dish selector ribbon for recipes */}
+            <div className="recipe-selector" role="tablist" aria-label="Выберите блюдо для рецепта">
+              {DISHES.map((dish) => (
+                <button
+                  key={dish.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={dish.id === selectedRecipeId}
+                  className={`recipe-tab ${dish.id === selectedRecipeId ? 'is-active' : ''}`}
+                  onClick={() => setSelectedRecipeId(dish.id)}
+                >
+                  {dish.shortName}
+                </button>
+              ))}
+            </div>
+
+            <div className="recipe-showcase">
+              <div className="recipe-media-col">
+                <div className="recipe-photo-box">
+                  <img
+                    src={assetUrl(selectedRecipeDish.image)}
+                    alt={`Рецепт блюда ${selectedRecipeDish.name} Айнуша`}
+                    width={1024}
+                    height={768}
+                  />
+                  <div className="recipe-photo-pills">
+                    <span>
+                      <Clock size={14} /> {selectedRecipeDish.cookTime}
+                    </span>
+                    <span>
+                      <Flame size={14} /> {selectedRecipeDish.cookTemp}
+                    </span>
+                    <span>
+                      <Users size={14} /> {selectedRecipeDish.recipe.servings}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="recipe-ingredients-card">
+                  <h3>Что понадобится</h3>
+                  <ul>
+                    {selectedRecipeDish.recipe.ingredients.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  <div className="recipe-chef-tip">
+                    <strong>Секрет цеха «Айнуша»:</strong> {selectedRecipeDish.recipe.chefTip}
+                  </div>
+                </div>
+              </div>
+
+              <div className="recipe-steps-col">
+                <div className="recipe-title-bar">
+                  <div>
+                    <span className="recipe-kz-sub">{selectedRecipeDish.kzName}</span>
+                    <h3>{selectedRecipeDish.name}</h3>
+                  </div>
+                  <strong className="recipe-price-tag">{formatTenge(selectedRecipeDish.price)}</strong>
+                </div>
+
+                <ol className="recipe-steps-list">
+                  {selectedRecipeDish.recipe.steps.map((step) => (
+                    <li key={step.stepNumber} className="recipe-step-item">
+                      <div className="recipe-step-num">{step.stepNumber}</div>
+                      <div className="recipe-step-body">
+                        <div className="recipe-step-head">
+                          <h4>{step.title}</h4>
+                          <span className="recipe-step-temp">{step.tempBadge}</span>
+                        </div>
+                        <p>{step.instruction}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+
+                <div className="recipe-cta-bar">
+                  <button
+                    type="button"
+                    className="btn-cook-xl"
+                    onClick={() => openDishIn3D(selectedRecipeDish)}
+                  >
+                    <Play size={20} fill="currentColor" />
+                    <span>Готовить «{selectedRecipeDish.shortName}» в 3D по рецепту</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================
+            SECTION 4 — REAL COMBO SETS & LOYALTY PROMO FROM @AINUSHAA.KZ
             ============================================================ */}
         <section id="sets" className="sets-section">
           <div className="wrap">
@@ -284,8 +439,8 @@ export const App: React.FC = () => {
                       src={assetUrl(set.image)}
                       alt={`${set.name} — домашний набор полуфабрикатов Айнуша`}
                       loading="lazy"
-                      width={800}
-                      height={600}
+                      width={1024}
+                      height={768}
                     />
                     <span className="set-tag">{set.tag}</span>
                   </div>
@@ -312,7 +467,7 @@ export const App: React.FC = () => {
         </section>
 
         {/* ============================================================
-            SECTION 4 — ABOUT THE SELLER & FAMILY WORKSHOP
+            SECTION 5 — ABOUT THE SELLER & FAMILY WORKSHOP
             ============================================================ */}
         <section id="about" className="about-section">
           <div className="wrap about-grid">
@@ -369,7 +524,7 @@ export const App: React.FC = () => {
         </section>
 
         {/* ============================================================
-            SECTION 5 — FIND OUR SHOP (ADDRESS, PHONE, MAP PIN!)
+            SECTION 6 — FIND OUR SHOP (ADDRESS, PHONE, MAP PIN!)
             ============================================================ */}
         <section id="visit" className="visit-section">
           <div className="wrap">

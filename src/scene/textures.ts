@@ -22,53 +22,51 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 }
 
 /**
- * Bright sunlit travertine / cream marble countertop texture (NO dark gloomy stone!).
+ * Bright sunlit travertine / cream marble countertop texture with subtle natural veining.
  */
 export function createSunlitMarbleTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const [c, ctx] = makeCanvas(512, 512);
-  const [bc, bctx] = makeCanvas(512, 512);
+  const S = 512;
+  const [c, ctx] = makeCanvas(S, S);
+  const [bc, bctx] = makeCanvas(S, S);
   const rand = mulberry32(1402);
 
-  ctx.fillStyle = '#F2EBE0';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#F3ECE0';
+  ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, 512, 512);
+  bctx.fillRect(0, 0, S, S);
 
-  // Soft warm travertine clouds
-  for (let i = 0; i < 110; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
+  for (let i = 0; i < 120; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
     const r = 24 + rand() * 88;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, rand() > 0.5 ? 'rgba(222, 206, 184, 0.24)' : 'rgba(255, 252, 246, 0.30)');
-    g.addColorStop(1, 'rgba(242, 235, 224, 0)');
+    g.addColorStop(0, rand() > 0.5 ? 'rgba(214, 196, 172, 0.24)' : 'rgba(255, 253, 248, 0.34)');
+    g.addColorStop(1, 'rgba(243, 236, 224, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Delicate warm gold-taupe marble veins
-  for (let i = 0; i < 22; i++) {
-    ctx.strokeStyle = 'rgba(186, 166, 140, 0.24)';
-    ctx.lineWidth = 0.8 + rand() * 1.8;
+  for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = 'rgba(176, 152, 124, 0.26)';
+    ctx.lineWidth = 0.7 + rand() * 1.9;
     ctx.beginPath();
-    let x = rand() * 512;
-    let y = rand() * 512;
+    let x = rand() * S;
+    let y = rand() * S;
     ctx.moveTo(x, y);
-    for (let s = 0; s < 7; s++) {
-      x += (rand() - 0.3) * 72;
-      y += (rand() - 0.5) * 42;
+    for (let s = 0; s < 8; s++) {
+      x += (rand() - 0.3) * 70;
+      y += (rand() - 0.5) * 40;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
 
-  // Subtle natural stone micro-pores
   for (let i = 0; i < 1400; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    ctx.fillStyle = 'rgba(170, 152, 128, 0.14)';
+    const x = rand() * S;
+    const y = rand() * S;
+    ctx.fillStyle = 'rgba(164, 142, 118, 0.14)';
     ctx.fillRect(x, y, 1.5, 1.5);
-    const b = 112 + Math.floor(rand() * 32);
+    const b = 114 + Math.floor(rand() * 28);
     bctx.fillStyle = `rgb(${b},${b},${b})`;
     bctx.fillRect(x, y, 2, 2);
   }
@@ -77,121 +75,220 @@ export function createSunlitMarbleTexture(): { map: THREE.CanvasTexture; bumpMap
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(3, 2);
+  map.anisotropy = 4;
 
   const bumpMap = new THREE.CanvasTexture(bc);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(3, 2);
-
   return { map, bumpMap };
 }
 
 /**
- * Bright warm sunlit honey-oak wood table texture!
+ * Rich, natural warm walnut-oak dining table texture (organic wood grain & subtle plank joints,
+ * ZERO flat zebra stripes -> makes white stoneware plates and golden foods POP with editorial contrast!).
  */
 export function createHoneyOakTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const [c, ctx] = makeCanvas(512, 512);
-  const [bc, bctx] = makeCanvas(512, 512);
+  const S = 1024;
+  const [c, ctx] = makeCanvas(S, S);
+  const [bc, bctx] = makeCanvas(S, S);
   const rand = mulberry32(7339);
 
-  ctx.fillStyle = '#A6703B';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#7E4F28';
+  ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, 512, 512);
+  bctx.fillRect(0, 0, S, S);
 
-  const plankCount = 4;
-  const plankH = 512 / plankCount;
+  const plankCount = 5;
+  const plankH = S / plankCount;
+
   for (let p = 0; p < plankCount; p++) {
     const y0 = p * plankH;
-    const shift = (rand() - 0.5) * 16;
-    ctx.fillStyle = `rgb(${168 + shift}, ${114 + shift * 0.75}, ${62 + shift * 0.45})`;
-    ctx.fillRect(0, y0, 512, plankH);
+    const toneShift = (rand() - 0.5) * 20;
+    const grad = ctx.createLinearGradient(0, y0, S, y0 + plankH);
+    grad.addColorStop(0, `rgb(${122 + toneShift}, ${76 + toneShift * 0.72}, ${38 + toneShift * 0.45})`);
+    grad.addColorStop(0.5, `rgb(${136 + toneShift}, ${88 + toneShift * 0.72}, ${46 + toneShift * 0.45})`);
+    grad.addColorStop(1, `rgb(${116 + toneShift}, ${72 + toneShift * 0.72}, ${35 + toneShift * 0.45})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, y0, S, plankH);
 
-    for (let i = 0; i < 180; i++) {
+    // Organic soft oak cathedral grain clouds & pores (never repetitive sharp lines!)
+    const knotX = (0.18 + rand() * 0.64) * S;
+    const knotY = y0 + (0.28 + rand() * 0.44) * plankH;
+
+    for (let i = 0; i < 95; i++) {
       const yy = y0 + rand() * plankH;
-      const dark = rand() > 0.36;
-      ctx.strokeStyle = dark ? 'rgba(92, 48, 16, 0.30)' : 'rgba(220, 174, 114, 0.22)';
-      ctx.lineWidth = 0.8 + rand() * 2.1;
+      const dark = rand() > 0.38;
+      ctx.strokeStyle = dark ? 'rgba(54, 28, 10, 0.14)' : 'rgba(182, 130, 74, 0.12)';
+      ctx.lineWidth = 1.2 + rand() * 4.5;
       ctx.beginPath();
       ctx.moveTo(0, yy);
-      for (let x = 32; x <= 512; x += 32) {
-        ctx.lineTo(x, yy + Math.sin(x * 0.012 + i * 0.5 + p) * 2.2);
+      for (let x = 24; x <= S; x += 24) {
+        const dx = (x - knotX) / 140;
+        const dy = (yy - knotY) / 48;
+        const deflect = Math.exp(-(dx * dx + dy * dy)) * (yy > knotY ? 10 : -10);
+        const wave = Math.sin(x * 0.008 + i * 0.7 + p * 2.1) * 3.8 + deflect;
+        ctx.lineTo(x, yy + wave);
       }
       ctx.stroke();
 
-      bctx.strokeStyle = dark ? 'rgba(80,80,80,0.22)' : 'rgba(175,175,175,0.20)';
-      bctx.lineWidth = 1.1;
+      bctx.strokeStyle = dark ? 'rgba(98,98,98,0.16)' : 'rgba(154,154,154,0.14)';
+      bctx.lineWidth = 1.4;
       bctx.beginPath();
       bctx.moveTo(0, yy);
-      bctx.lineTo(512, yy);
+      bctx.lineTo(S, yy);
       bctx.stroke();
     }
 
-    ctx.fillStyle = 'rgba(105, 62, 26, 0.45)';
-    ctx.fillRect(0, y0, 512, 2);
+    // Subtle oak medullary micro-pores
+    for (let k = 0; k < 550; k++) {
+      const px = rand() * S;
+      const py = y0 + rand() * plankH;
+      const len = 6 + rand() * 18;
+      ctx.fillStyle = 'rgba(48, 24, 8, 0.16)';
+      ctx.fillRect(px, py, len, 1.1);
+      bctx.fillStyle = 'rgba(72, 72, 72, 0.24)';
+      bctx.fillRect(px, py, len, 1.2);
+    }
+
+    // Subtle V-bevel plank seam
+    ctx.fillStyle = 'rgba(38, 18, 6, 0.48)';
+    ctx.fillRect(0, y0, S, 2.2);
+    ctx.fillStyle = 'rgba(188, 136, 78, 0.18)';
+    ctx.fillRect(0, y0 + 2.2, S, 1.6);
   }
 
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 2);
+  map.repeat.set(1.6, 1.6);
+  map.anisotropy = 8;
 
   const bumpMap = new THREE.CanvasTexture(bc);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(2, 2);
-
+  bumpMap.repeat.set(1.6, 1.6);
   return { map, bumpMap };
 }
 
-export function createKraftTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const [c, ctx] = makeCanvas(512, 512);
-  const [bc, bctx] = makeCanvas(512, 512);
-  const rand = mulberry32(4211);
+/**
+ * Sunlit warm plaster kitchen backdrop wall with soft morning window light & gentle vignette
+ * (eliminates the dead flat uniform grey wall!).
+ */
+export function createSunlitWallTexture(): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 512;
+  const [c, ctx] = makeCanvas(W, H);
+  const rand = mulberry32(9201);
 
-  ctx.fillStyle = '#D8B98E';
-  ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, 512, 512);
+  // Warm sunlit morning kitchen plaster gradient (bright golden window glow from left!)
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#FFF6E8');
+  g.addColorStop(0.45, '#EFE2CE');
+  g.addColorStop(1, '#D7C3A8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 4200; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const len = 3 + rand() * 14;
-    const ang = rand() * Math.PI * 2;
-    const dark = rand() > 0.45;
-    ctx.strokeStyle = dark ? 'rgba(128, 92, 56, 0.14)' : 'rgba(255, 242, 222, 0.16)';
-    ctx.lineWidth = 0.6 + rand() * 1.1;
+  // Soft diagonal sunlit window light shafts across the kitchen backsplash
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const sx = 120 + i * 260;
+    const shaft = ctx.createLinearGradient(sx, 0, sx + 180, H);
+    shaft.addColorStop(0, 'rgba(255, 248, 232, 0.26)');
+    shaft.addColorStop(0.6, 'rgba(255, 240, 210, 0.10)');
+    shaft.addColorStop(1, 'rgba(255, 240, 210, 0)');
+    ctx.fillStyle = shaft;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    ctx.stroke();
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx + 135, 0);
+    ctx.lineTo(sx + 310, H);
+    ctx.lineTo(sx + 165, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 
-    bctx.strokeStyle = dark ? 'rgba(55,55,55,0.16)' : 'rgba(205,205,205,0.16)';
-    bctx.beginPath();
-    bctx.moveTo(x, y);
-    bctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    bctx.stroke();
+  // Subtle artisan limewash / ceramic subway tile hints in lower kitchen backsplash
+  ctx.strokeStyle = 'rgba(182, 160, 134, 0.14)';
+  ctx.lineWidth = 1.5;
+  for (let row = 0; row < 5; row++) {
+    const y = H * 0.56 + row * 44;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+    const offset = (row % 2) * 58;
+    for (let x = offset; x < W; x += 116) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 44);
+      ctx.stroke();
+    }
   }
 
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 2);
+  // Gentle plaster micro-texture
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,252,245,0.16)' : 'rgba(148,122,94,0.08)';
+    ctx.fillRect(x, y, 2.2, 2.2);
+  }
 
-  const bumpMap = new THREE.CanvasTexture(bc);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(2, 2);
-  return { map, bumpMap };
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
-export function createCeramicSpeckleTexture(baseHex = '#F6F0E6'): THREE.CanvasTexture {
+/**
+ * Woven natural beige-cream Kazakh table runner texture under plates for instant food contrast!
+ */
+export function createWovenPlacematTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const [c, ctx] = makeCanvas(S, S);
+  ctx.fillStyle = '#D9C7AC';
+  ctx.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 6) {
+    ctx.fillStyle = y % 12 === 0 ? 'rgba(138, 108, 76, 0.18)' : 'rgba(255, 250, 240, 0.16)';
+    ctx.fillRect(0, y, S, 3);
+  }
+  for (let x = 0; x < S; x += 6) {
+    ctx.fillStyle = x % 12 === 0 ? 'rgba(118, 90, 62, 0.14)' : 'rgba(255, 248, 236, 0.12)';
+    ctx.fillRect(x, 0, 3, S);
+  }
+  // Subtle crimson-gold stitched border stripe
+  ctx.strokeStyle = 'rgba(176, 46, 36, 0.42)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, S - 20, S - 20);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Soft radial contact shadow disc texture baked onto canvas (ZERO runtime shadow cost!).
+ */
+export function createContactShadowTexture(): THREE.CanvasTexture {
+  const S = 128;
+  const [c, ctx] = makeCanvas(S, S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, 8, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(32, 16, 4, 0.54)');
+  g.addColorStop(0.55, 'rgba(38, 20, 6, 0.24)');
+  g.addColorStop(1, 'rgba(38, 20, 6, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createCeramicSpeckleTexture(baseHex = '#FAF5EC'): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
   const rand = mulberry32(31415);
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 720; i++) {
+  for (let i = 0; i < 650; i++) {
     const x = rand() * 256;
     const y = rand() * 256;
-    ctx.fillStyle = rand() > 0.25 ? 'rgba(116, 88, 62, 0.24)' : 'rgba(195, 160, 112, 0.20)';
+    ctx.fillStyle = rand() > 0.28 ? 'rgba(116, 86, 58, 0.22)' : 'rgba(196, 158, 108, 0.18)';
     ctx.beginPath();
     ctx.arc(x, y, 0.4 + rand() * 1.1, 0, Math.PI * 2);
     ctx.fill();
@@ -204,150 +301,220 @@ export function createCeramicSpeckleTexture(baseHex = '#F6F0E6'): THREE.CanvasTe
 }
 
 /**
- * Generates RICH, HIGH-RES PHOTO-INSPIRED RAW & COOKED SURFACE TEXTURES for 3D food models
- * so that during cooking, food visibly transforms from frosty pale flour-dusted raw dough
- * into vibrant caramelized golden crusts, glistening buttered dough with herbs/pepper, and crispy flaky puff pastry!
+ * Rich fibrous roasted-beef seared texture for individual Lagman beef cubes!
+ */
+export function createSearedBeefTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const S = 256;
+  const [c, ctx] = makeCanvas(S, S);
+  const [bc, bctx] = makeCanvas(S, S);
+  const rand = mulberry32(5512);
+
+  ctx.fillStyle = '#6A3016';
+  ctx.fillRect(0, 0, S, S);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, S, S);
+
+  // Fibrous braised meat grain & warm savory browned crust patches
+  for (let i = 0; i < 160; i++) {
+    const y = rand() * S;
+    ctx.strokeStyle = rand() > 0.45 ? 'rgba(46, 18, 8, 0.44)' : 'rgba(156, 86, 42, 0.40)';
+    ctx.lineWidth = 1.0 + rand() * 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 16; x <= S; x += 16) {
+      ctx.lineTo(x, y + Math.sin(x * 0.06 + i) * 3.5);
+    }
+    ctx.stroke();
+
+    bctx.strokeStyle = rand() > 0.5 ? 'rgba(42,42,42,0.45)' : 'rgba(212,212,212,0.40)';
+    bctx.lineWidth = 1.5;
+    bctx.beginPath();
+    bctx.moveTo(0, y);
+    bctx.lineTo(S, y);
+    bctx.stroke();
+  }
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 4 + rand() * 14;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, rand() > 0.4 ? 'rgba(42, 16, 6, 0.48)' : 'rgba(176, 102, 50, 0.36)');
+    g.addColorStop(1, 'rgba(106, 48, 22, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const bumpMap = new THREE.CanvasTexture(bc);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  return { map, bumpMap };
+}
+
+/**
+ * HIGH-CONTRAST PHOTO-INSPIRED RAW -> COOKED PBR SURFACE TEXTURES FOR 3D FOOD!
+ * Uses 1024px on desktop and 512px on mobile for razor-sharp detail with ZERO mobile lag.
  */
 export function createFoodCookTextures(dish: DishProduct): {
   rawMap: THREE.CanvasTexture;
   cookedMap: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
 } {
-  const S = 512;
+  const S = typeof window !== 'undefined' && window.innerWidth <= 768 ? 512 : 1024;
+  const scale = S / 512;
   const [rc, rctx] = makeCanvas(S, S);
   const [cc, cctx] = makeCanvas(S, S);
   const [bc, bctx] = makeCanvas(S, S);
   const rand = mulberry32(dish.id.charCodeAt(0) * 131 + dish.price);
 
-  // ---- RAW FROZEN TEXTURE (pale frosty flour-dusted raw dough) ----
-  rctx.fillStyle = dish.id === 'samsa' || dish.id === 'testo-sloenoe' ? '#F2E7CF' : '#F4F1E8';
+  // ---- 1. RAW FROZEN TEXTURE (distinct matte frosty flour-dusted pale dough!) ----
+  rctx.fillStyle = dish.id === 'samsa' || dish.id === 'testo-sloenoe' ? '#F5ECD8' : '#F6F3EB';
   rctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, S, S);
 
-  // Powdery matte white flour & frost crystal flecks
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 2000; i++) {
     const x = rand() * S;
     const y = rand() * S;
-    const rad = 1 + rand() * 9;
-    rctx.fillStyle = rand() > 0.35 ? 'rgba(255,255,255,0.28)' : 'rgba(222,214,198,0.18)';
+    const rad = (1 + rand() * 8) * scale;
+    rctx.fillStyle = rand() > 0.32 ? 'rgba(255,255,255,0.34)' : 'rgba(218,208,190,0.22)';
     rctx.beginPath();
     rctx.arc(x, y, rad, 0, Math.PI * 2);
     rctx.fill();
   }
 
-  // ---- COOKED APPETIZING TEXTURE (vivid golden / caramelized / buttered / seared!) ----
+  // ---- 2. COOKED HIGH-CONTRAST APPETIZING TEXTURE ----
   if (dish.id === 'syrniki') {
-    // Rich golden pan-seared Maillard crust with irregular crispy dark-caramel sear patches!
-    cctx.fillStyle = '#CE8428';
+    // Authentic warm golden-caramel pan-seared syrnik crust (rich honey-chestnut gold, ZERO red tint!)
+    cctx.fillStyle = '#E0AF5C';
     cctx.fillRect(0, 0, S, S);
-    const gCenter = cctx.createRadialGradient(S / 2, S / 2, 18, S / 2, S / 2, S * 0.46);
-    gCenter.addColorStop(0, '#5E1E04');
-    gCenter.addColorStop(0.55, '#9A3D0A');
-    gCenter.addColorStop(0.82, '#C86E16');
-    gCenter.addColorStop(1, '#E2A442');
+    const gCenter = cctx.createRadialGradient(S / 2, S / 2, 16 * scale, S / 2, S / 2, S * 0.48);
+    gCenter.addColorStop(0, '#7A4212');
+    gCenter.addColorStop(0.45, '#AF6820');
+    gCenter.addColorStop(0.74, '#D6953B');
+    gCenter.addColorStop(0.90, '#EAC172');
+    gCenter.addColorStop(1, '#F3D99C');
     cctx.fillStyle = gCenter;
     cctx.fillRect(0, 0, S, S);
 
-    // Organic blistered skillet sear mottling + tiny golden crust bubbles
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < 650; i++) {
       const ang = rand() * Math.PI * 2;
       const dist = Math.sqrt(rand()) * S * 0.44;
       const x = S / 2 + Math.cos(ang) * dist;
       const y = S / 2 + Math.sin(ang) * dist;
-      const r = 4 + rand() * 22;
+      const r = (3.5 + rand() * 19) * scale;
       const g = cctx.createRadialGradient(x, y, 1, x, y, r);
       const dark = rand() > 0.34;
-      g.addColorStop(0, dark ? 'rgba(76, 22, 2, 0.58)' : 'rgba(232, 160, 52, 0.45)');
-      g.addColorStop(1, 'rgba(150, 62, 12, 0)');
+      g.addColorStop(0, dark ? 'rgba(98, 52, 14, 0.55)' : 'rgba(246, 200, 108, 0.48)');
+      g.addColorStop(1, 'rgba(182, 114, 38, 0)');
       cctx.fillStyle = g;
       cctx.fillRect(x - r, y - r, r * 2, r * 2);
 
-      bctx.fillStyle = dark ? 'rgba(42,42,42,0.42)' : 'rgba(220,220,220,0.40)';
+      bctx.fillStyle = dark ? 'rgba(42,42,42,0.44)' : 'rgba(220,220,220,0.42)';
       bctx.beginPath();
-      bctx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+      bctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
       bctx.fill();
     }
+
+    // Delicate powdered-sugar snow dusting around outer crown ring!
+    for (let i = 0; i < 520; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = (0.26 + rand() * 0.19) * S;
+      const x = S / 2 + Math.cos(ang) * dist;
+      const y = S / 2 + Math.sin(ang) * dist;
+      cctx.fillStyle = `rgba(255, 253, 248, ${0.26 + rand() * 0.42})`;
+      cctx.beginPath();
+      cctx.arc(x, y, (0.9 + rand() * 2.2) * scale, 0, Math.PI * 2);
+      cctx.fill();
+    }
   } else if (dish.id === 'samsa' || dish.id === 'testo-sloenoe' || dish.id === 'testo-pizza') {
-    // Rich egg-washed golden-amber flaky baked puff pastry with crisp dark-toasted blisters!
-    cctx.fillStyle = '#B85C12';
+    // Rich bakery egg-washed golden-amber flaky puff pastry (warm honey-chestnut gold, ZERO red tint!)
+    cctx.fillStyle = '#C67E2A';
     cctx.fillRect(0, 0, S, S);
-    const gDome = cctx.createRadialGradient(S / 2, S / 2, 16, S / 2, S / 2, S * 0.52);
-    gDome.addColorStop(0, '#7E3006');
-    gDome.addColorStop(0.55, '#B65B12');
-    gDome.addColorStop(0.86, '#D48224');
-    gDome.addColorStop(1, '#E2A84A');
+    const gDome = cctx.createRadialGradient(S / 2, S / 2, 14 * scale, S / 2, S / 2, S * 0.52);
+    gDome.addColorStop(0, '#8A4C16');
+    gDome.addColorStop(0.48, '#BF7524');
+    gDome.addColorStop(0.78, '#DFA044');
+    gDome.addColorStop(1, '#F0C778');
     cctx.fillStyle = gDome;
     cctx.fillRect(0, 0, S, S);
 
-    // Flaky blister ridges & toasted golden streaks
-    for (let i = 0; i < 680; i++) {
+    for (let i = 0; i < 740; i++) {
       const x = rand() * S;
       const y = rand() * S;
-      const r = 5 + rand() * 24;
+      const r = (4 + rand() * 22) * scale;
       const g = cctx.createRadialGradient(x, y, 1, x, y, r);
-      const dark = rand() > 0.40;
-      g.addColorStop(0, dark ? 'rgba(98, 34, 4, 0.48)' : 'rgba(244, 186, 84, 0.38)');
-      g.addColorStop(1, 'rgba(182, 92, 18, 0)');
+      const dark = rand() > 0.38;
+      g.addColorStop(0, dark ? 'rgba(116, 62, 16, 0.46)' : 'rgba(250, 210, 126, 0.42)');
+      g.addColorStop(1, 'rgba(196, 122, 38, 0)');
       cctx.fillStyle = g;
       cctx.fillRect(x - r, y - r, r * 2, r * 2);
 
-      // Subtle flaky cracks in bump map
-      bctx.strokeStyle = dark ? 'rgba(36,36,36,0.42)' : 'rgba(225,225,225,0.34)';
-      bctx.lineWidth = 1.6;
+      bctx.strokeStyle = dark ? 'rgba(38,38,38,0.46)' : 'rgba(228,228,228,0.38)';
+      bctx.lineWidth = 1.8 * scale;
       bctx.beginPath();
       bctx.moveTo(x, y);
-      bctx.lineTo(x + (rand() - 0.5) * 26, y + (rand() - 0.5) * 18);
+      bctx.lineTo(x + (rand() - 0.5) * 28 * scale, y + (rand() - 0.5) * 18 * scale);
       bctx.stroke();
     }
   } else if (dish.id === 'lagman') {
-    // Rich warm golden-red spiced oil-glazed pulled noodles!
-    cctx.fillStyle = '#C96D18';
+    // Glossy hand-pulled egg-wheat noodles kissed with vibrant ruby-orange spiced lagman chili oil!
+    cctx.fillStyle = '#E4B254';
     cctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 460; i++) {
+    for (let i = 0; i < 420; i++) {
       const x = rand() * S;
       const y = rand() * S;
-      const r = 8 + rand() * 26;
+      const r = (6 + rand() * 24) * scale;
       const g = cctx.createRadialGradient(x, y, 1, x, y, r);
-      g.addColorStop(0, rand() > 0.38 ? 'rgba(162, 34, 8, 0.48)' : 'rgba(232, 152, 34, 0.40)');
-      g.addColorStop(1, 'rgba(196, 102, 24, 0)');
+      g.addColorStop(0, rand() > 0.42 ? 'rgba(186, 46, 10, 0.44)' : 'rgba(246, 188, 72, 0.42)');
+      g.addColorStop(1, 'rgba(220, 152, 54, 0)');
       cctx.fillStyle = g;
       cctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
   } else {
-    // Pelmeni, Manty, Vareniki, Zhayma: warm golden buttered boiled/steamed egg dough
-    // with appetizing inner savory meat/filling warmth + glistening butter glaze + micro cracked pepper specks!
-    cctx.fillStyle = '#DFBD74';
+    // PELMENI, MANTY, VARENIKI, ZHAYMA:
+    // Warm luminous butter-brushed steamed egg dough (creamy ivory-gold, NEVER sickly mustard-yellow!),
+    // with appetizing warm translucent filling glow in the center belly, golden butter puddles,
+    // handmade dough micro-pores, and freshly cracked black pepper specks!
+    cctx.fillStyle = '#EEDBA8';
     cctx.fillRect(0, 0, S, S);
 
-    // Rich warm savory center translucency showing juicy filling beneath thin steamed dough!
-    const gFill = cctx.createRadialGradient(S / 2, S / 2, 14, S / 2, S / 2, S * 0.44);
-    gFill.addColorStop(0, 'rgba(164, 110, 52, 0.65)');
-    gFill.addColorStop(0.58, 'rgba(210, 166, 92, 0.42)');
-    gFill.addColorStop(1, 'rgba(236, 212, 156, 0)');
+    // Subtle translucent savory meat/filling warmth showing through thin steamed dough center!
+    const gFill = cctx.createRadialGradient(S / 2, S / 2, 12 * scale, S / 2, S / 2, S * 0.44);
+    gFill.addColorStop(0, 'rgba(164, 118, 66, 0.52)');
+    gFill.addColorStop(0.52, 'rgba(212, 174, 112, 0.34)');
+    gFill.addColorStop(1, 'rgba(245, 229, 186, 0)');
     cctx.fillStyle = gFill;
     cctx.fillRect(0, 0, S, S);
 
-    // Golden melted butter pools & organic handmade dough grain
-    for (let i = 0; i < 360; i++) {
+    // Warm golden melted-butter sheen ribbons & organic handmade wheat dough mottling
+    for (let i = 0; i < 460; i++) {
       const x = rand() * S;
       const y = rand() * S;
-      const r = 6 + rand() * 24;
+      const r = (5 + rand() * 22) * scale;
       const g = cctx.createRadialGradient(x, y, 1, x, y, r);
-      g.addColorStop(0, rand() > 0.42 ? 'rgba(236, 178, 36, 0.38)' : 'rgba(176, 128, 68, 0.28)');
-      g.addColorStop(1, 'rgba(223, 189, 116, 0)');
+      const isButter = rand() > 0.45;
+      g.addColorStop(0, isButter ? 'rgba(242, 192, 56, 0.36)' : 'rgba(174, 134, 82, 0.24)');
+      g.addColorStop(1, 'rgba(238, 219, 168, 0)');
       cctx.fillStyle = g;
       cctx.fillRect(x - r, y - r, r * 2, r * 2);
+
+      bctx.fillStyle = isButter ? 'rgba(176,176,176,0.22)' : 'rgba(84,84,84,0.22)';
+      bctx.beginPath();
+      bctx.arc(x, y, r * 0.38, 0, Math.PI * 2);
+      bctx.fill();
     }
 
-    // Fine freshly cracked black pepper & micro herb flecks on pelmeni & manty!
+    // Crisp freshly cracked black pepper & micro herb flecks on pelmeni & manty!
     if (dish.id === 'pelmeni' || dish.id === 'manty') {
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 160; i++) {
         const x = rand() * S;
         const y = rand() * S;
-        cctx.fillStyle = rand() > 0.28 ? 'rgba(34, 22, 14, 0.78)' : 'rgba(24, 108, 32, 0.78)';
+        const isPepper = rand() > 0.24;
+        cctx.fillStyle = isPepper ? 'rgba(28, 18, 10, 0.85)' : 'rgba(22, 112, 26, 0.82)';
         cctx.beginPath();
-        cctx.arc(x, y, 1.1 + rand() * 1.6, 0, Math.PI * 2);
+        cctx.arc(x, y, (0.9 + rand() * 1.6) * scale, 0, Math.PI * 2);
         cctx.fill();
       }
     }
@@ -356,10 +523,12 @@ export function createFoodCookTextures(dish: DishProduct): {
   const rawMap = new THREE.CanvasTexture(rc);
   rawMap.colorSpace = THREE.SRGBColorSpace;
   rawMap.wrapS = rawMap.wrapT = THREE.RepeatWrapping;
+  rawMap.anisotropy = 4;
 
   const cookedMap = new THREE.CanvasTexture(cc);
   cookedMap.colorSpace = THREE.SRGBColorSpace;
   cookedMap.wrapS = cookedMap.wrapT = THREE.RepeatWrapping;
+  cookedMap.anisotropy = 4;
 
   const bumpMap = new THREE.CanvasTexture(bc);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
@@ -368,8 +537,13 @@ export function createFoodCookTextures(dish: DishProduct): {
 }
 
 /**
- * Generates an AUTHENTIC @ainushaa.kz color-coded pouch front texture
- * featuring the real crimson-red oval 'АЙНУША · ммм... дәмді' logo badge + real dish photo window!
+ * AUTHENTIC FULL-BLEED @AINUSHAA.KZ COMMERCIAL RETAIL FOIL PACKAGING ARTWORK!
+ * Directly modeled on the real Instagram franchise/catalog packages:
+ *   - Vibrant color-coded top/bottom foil header & footer with Kazakh ornamental wave trim
+ *   - Edge-to-edge appetizing dish photograph in the top half
+ *   - Iconic crimson-red oval 'АЙНУША · ммм... дәмді' logo with white halo & wheat stalk
+ *   - Clean white/cream retail center band with bold KZ + RU product title
+ *   - Official green QMDB Halal medallion + bold crimson weight/count pill badge!
  */
 export function createAinushaPouchTexture(
   dish: DishProduct,
@@ -379,118 +553,200 @@ export function createAinushaPouchTexture(
   const H = 1280;
   const [c, ctx] = makeCanvas(W, H);
 
-  // Vibrant category-colored pouch background straight from @ainushaa.kz Instagram highlights!
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-  bgGrad.addColorStop(0, dish.pouchColorHex);
-  bgGrad.addColorStop(0.55, dish.pouchColorHex);
-  bgGrad.addColorStop(1, '#1E1510');
-  ctx.fillStyle = bgGrad;
+  const isLightCenter =
+    dish.id === 'pelmeni' ||
+    dish.id === 'manty' ||
+    dish.id === 'syrniki' ||
+    dish.id === 'vareniki' ||
+    dish.id === 'samsa' ||
+    dish.id === 'testo-manty';
+
+  // 1. Vibrant Glossy Full-Bleed Base Foil Gradient
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, dish.pouchColorHex);
+  bg.addColorStop(0.55, dish.pouchColorHex);
+  bg.addColorStop(1, '#101420');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle decorative golden accent stripe near top & bottom
-  ctx.fillStyle = dish.pouchAccentHex;
-  ctx.fillRect(0, 0, W, 38);
-  ctx.fillRect(0, H - 44, W, 44);
+  // Diagonal glossy foil sheen highlight across upper corner
+  const gloss = ctx.createLinearGradient(0, 0, W * 0.7, H * 0.45);
+  gloss.addColorStop(0, 'rgba(255,255,255,0.22)');
+  gloss.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+  gloss.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(0, 0, W, H);
 
-  // Authentic Crimson-Red Oval 'АЙНУША · ммм... дәмді' Brand Logo centered near top!
-  const lx = W / 2;
-  const ly = 215;
-  ctx.save();
-  // White outer halo border
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.ellipse(lx, ly, 315, 118, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Iconic Ainusha Crimson-Red Oval (#D61F26)
-  ctx.fillStyle = '#D61F26';
-  ctx.beginPath();
-  ctx.ellipse(lx, ly, 296, 102, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Golden wheat stalk arc icon above wordmark
-  ctx.fillStyle = '#F7D26A';
-  for (let i = -3; i <= 3; i++) {
+  // Subtle top diagonal gold accent corner (like real Ainusha dough packs!)
+  if (!isLightCenter) {
+    ctx.fillStyle = dish.pouchAccentHex;
     ctx.beginPath();
-    ctx.ellipse(lx + i * 18, ly - 58, 7, 3.5, i * 0.14, 0, Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W * 0.42, 0);
+    ctx.lineTo(0, H * 0.24);
+    ctx.closePath();
     ctx.fill();
   }
-  // Bold white 'АЙНУША'
-  ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'center';
-  ctx.font = '700 84px "Golos Text", sans-serif';
-  ctx.fillText('АЙНУША', lx, ly + 22);
-  // Italic tagline 'ммм... дәмді'
-  ctx.font = '600 italic 30px "Playfair Display", Georgia, serif';
-  ctx.fillStyle = '#FFF5D6';
-  ctx.fillText('ммм... дәмді', lx, ly + 66);
-  ctx.restore();
 
-  // Official QMDB Halal green pill seal
-  ctx.fillStyle = '#1E7A38';
-  ctx.beginPath();
-  ctx.roundRect(W / 2 - 190, 354, 380, 52, 26);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'center';
-  ctx.font = '700 24px "Golos Text", sans-serif';
-  ctx.fillText('QMDB HALAL · 100% НАТУРАЛЬНО', W / 2, 389);
-
-  // Dish Title (Kazakh + Russian)
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 64px "Golos Text", sans-serif';
-  ctx.fillText(dish.shortName.toUpperCase(), W / 2, 488);
-  ctx.fillStyle = 'rgba(255, 248, 232, 0.88)';
-  ctx.font = '500 28px "Golos Text", sans-serif';
-  ctx.fillText(dish.kzName, W / 2, 534);
-
-  // Real Photorealistic Appetizing Dish Window in lower half of the pouch!
-  const wx = 84;
-  const wy = 576;
-  const ww = W - 168;
-  const wh = 490;
+  // 2. Top Rich Food Photography Showcase Window (fills top 44% of glossy pack!)
+  const photoTop = 36;
+  const photoH = isLightCenter ? 470 : 510;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(wx, wy, ww, wh, 32);
+  ctx.roundRect(44, photoTop, W - 88, photoH, 42);
   ctx.clip();
   if (dishPhoto && dishPhoto.complete && dishPhoto.naturalWidth > 0) {
-    // Cover-fit photograph crisply into pouch window
-    const scale = Math.max(ww / dishPhoto.naturalWidth, wh / dishPhoto.naturalHeight);
-    const dw = dishPhoto.naturalWidth * scale;
-    const dh = dishPhoto.naturalHeight * scale;
-    ctx.drawImage(dishPhoto, wx + (ww - dw) / 2, wy + (wh - dh) / 2, dw, dh);
+    // Crop tightly onto the appetizing cooked dish in the lower-left foreground (no nested pouch!)
+    const sx = dishPhoto.naturalWidth * 0.04;
+    const sy = dishPhoto.naturalHeight * 0.44;
+    const sw = dishPhoto.naturalWidth * 0.72;
+    const sh = dishPhoto.naturalHeight * 0.54;
+    const scale = Math.max((W - 88) / sw, photoH / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(dishPhoto, sx, sy, sw, sh, 44 + (W - 88 - dw) / 2, photoTop + (photoH - dh) / 2, dw, dh);
   } else {
-    ctx.fillStyle = '#F6EDE0';
-    ctx.fillRect(wx, wy, ww, wh);
+    ctx.fillStyle = '#FFF3DF';
+    ctx.fillRect(44, photoTop, W - 88, photoH);
   }
+  // Subtle warm inner vignette on photo edges
+  const pv = ctx.createLinearGradient(0, photoTop, 0, photoTop + photoH);
+  pv.addColorStop(0, 'rgba(0,0,0,0.06)');
+  pv.addColorStop(0.75, 'rgba(0,0,0,0)');
+  pv.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = pv;
+  ctx.fillRect(44, photoTop, W - 88, photoH);
   ctx.restore();
 
-  // Crisp white border around photo window
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.lineWidth = 6;
+  // Golden border frame around dish photo
+  ctx.strokeStyle = 'rgba(255, 240, 200, 0.85)';
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.roundRect(wx, wy, ww, wh, 32);
+  ctx.roundRect(44, photoTop, W - 88, photoH, 42);
   ctx.stroke();
 
-  // Bottom Spec Strip (Weight · Pieces · Price)
-  ctx.fillStyle = 'rgba(20, 14, 10, 0.82)';
+  // 3. Clean Bright White/Cream Lower-Middle Retail Body (matches real @ainushaa.kz packs!)
+  if (isLightCenter) {
+    ctx.fillStyle = dish.pouchWindowBgHex;
+    ctx.beginPath();
+    ctx.moveTo(0, 520);
+    ctx.quadraticCurveTo(W / 2, 466, W, 520);
+    ctx.lineTo(W, 1085);
+    ctx.quadraticCurveTo(W / 2, 1135, 0, 1085);
+    ctx.closePath();
+    ctx.fill();
+
+    // Golden wave divider ribbons above & below white center
+    ctx.strokeStyle = '#E8B84B';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, 520);
+    ctx.quadraticCurveTo(W / 2, 466, W, 520);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 1085);
+    ctx.quadraticCurveTo(W / 2, 1135, W, 1085);
+    ctx.stroke();
+  } else {
+    // Rich color-coded bottom gold curve band for dough/lagman packs
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(0, 1080);
+    ctx.quadraticCurveTo(W / 2, 1030, W, 1080);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 4. Iconic Crimson-Red Oval 'АЙНУША · ммм... дәмді' Logo overlapping photo seam!
+  const lx = W / 2;
+  const ly = 515;
+  ctx.save();
+  ctx.shadowColor = 'rgba(24, 12, 6, 0.34)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.roundRect(84, 1094, W - 168, 108, 22);
+  ctx.ellipse(lx, ly, 314, 116, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = '#D61F26';
+  ctx.beginPath();
+  ctx.ellipse(lx, ly, 294, 98, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const specs = [
-    { k: 'ВЕС', v: dish.weight },
-    { k: 'В ПАЧКЕ', v: dish.piecesNote },
-    { k: 'ЦЕНА', v: formatTenge(dish.price) },
-  ];
-  const cw = (W - 168) / 3;
-  specs.forEach((s, i) => {
-    const cx = 84 + cw * (i + 0.5);
-    ctx.fillStyle = '#F7D26A';
-    ctx.font = '600 20px "Golos Text", sans-serif';
-    ctx.fillText(s.k, cx, 1134);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 32px "Golos Text", sans-serif';
-    ctx.fillText(s.v, cx, 1178);
-  });
+  // Golden wheat ear arc above АЙНУША
+  ctx.fillStyle = '#FBE18A';
+  for (let i = -4; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(lx + i * 16, ly - 58 + Math.abs(i) * 1.4, 7.5, 3.6, i * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.font = '800 84px "Manrope", "Golos Text", sans-serif';
+  ctx.fillText('АЙНУША', lx, ly + 22);
+  ctx.font = '600 italic 31px "Cormorant Garamond", Georgia, serif';
+  ctx.fillStyle = '#FFF5D6';
+  ctx.fillText('ммм... дәмді', lx, ly + 66);
+
+  // 5. Bold High-Contrast Bilingual Product Name
+  const titleColor = isLightCenter ? dish.pouchColorHex : '#FFFFFF';
+  const subColor = isLightCenter ? '#2A1B12' : '#FFF4D4';
+  ctx.fillStyle = titleColor;
+  ctx.font = '800 72px "Manrope", sans-serif';
+  ctx.fillText(dish.shortName.toUpperCase(), W / 2, 742);
+
+  ctx.fillStyle = subColor;
+  ctx.font = '700 36px "Manrope", sans-serif';
+  ctx.fillText(dish.kzName, W / 2, 804);
+
+  // Short appetizing subtitle
+  ctx.fillStyle = isLightCenter ? '#5D4A3D' : 'rgba(255,250,240,0.92)';
+  ctx.font = '600 28px "Manrope", sans-serif';
+  ctx.fillText(`${dish.cookMethodLabel} · ${dish.cookTime}`, W / 2, 862);
+
+  // 6. Left: Official Green QMDB HALAL Medallion Seal
+  const hx = 200;
+  const hy = 985;
+  ctx.fillStyle = '#1E8238';
+  ctx.beginPath();
+  ctx.arc(hx, hy, 78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 68, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 26px "Manrope", sans-serif';
+  ctx.fillText('HALAL', hx, hy - 4);
+  ctx.font = '700 18px "Manrope", sans-serif';
+  ctx.fillText('QMDB 100%', hx, hy + 26);
+
+  // 7. Right: Iconic Red/Gold Weight & Pieces Retail Badge (matching Instagram poster!)
+  ctx.fillStyle = '#D61F26';
+  ctx.beginPath();
+  ctx.roundRect(W - 430, 922, 355, 126, 36);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 46px "Manrope", sans-serif';
+  ctx.fillText(dish.weight, W - 252, 982);
+  ctx.fillStyle = '#FFE8A0';
+  ctx.font = '700 26px "Manrope", sans-serif';
+  ctx.fillText(dish.piecesNote, W - 252, 1024);
+
+  // 8. Bottom Authentic Footer Strip (City + Price)
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 28px "Manrope", sans-serif';
+  ctx.fillText(`Орал · @ainushaa.kz · ${formatTenge(dish.price)}`, W / 2, 1212);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -501,37 +757,39 @@ export function createAinushaPouchTexture(
 }
 
 /**
- * Rich, spiced ruby-crimson Uyghur lagman broth texture with chili-oil droplets & herbs!
+ * Rich, deeply glossy spiced Uyghur lagman ruby broth texture (organic chili-oil sheen, NO cartoon dots!).
  */
 export function createLagmanBrothTexture(): THREE.CanvasTexture {
-  const S = 256;
+  const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(8842);
 
-  const gBase = ctx.createRadialGradient(S / 2, S / 2, 10, S / 2, S / 2, S * 0.5);
-  gBase.addColorStop(0, '#621004');
-  gBase.addColorStop(0.65, '#8A1A06');
-  gBase.addColorStop(1, '#A6280B');
+  const gBase = ctx.createRadialGradient(S / 2, S / 2, 18, S / 2, S / 2, S * 0.5);
+  gBase.addColorStop(0, '#4E0B02');
+  gBase.addColorStop(0.55, '#7A1604');
+  gBase.addColorStop(0.88, '#A42608');
+  gBase.addColorStop(1, '#BC340C');
   ctx.fillStyle = gBase;
   ctx.fillRect(0, 0, S, S);
 
-  // Glistening paprika & chili oil beads floating on rich broth
-  for (let i = 0; i < 160; i++) {
+  // Organic swirling paprika chili-oil currents (soft radial glows, NOT flat polka dots!)
+  for (let i = 0; i < 180; i++) {
     const x = rand() * S;
     const y = rand() * S;
-    const r = 1.5 + rand() * 6.5;
-    ctx.fillStyle = rand() > 0.3 ? 'rgba(218, 72, 14, 0.55)' : 'rgba(252, 168, 42, 0.42)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 8 + rand() * 34;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, rand() > 0.35 ? 'rgba(210, 68, 12, 0.28)' : 'rgba(246, 152, 34, 0.20)');
+    g.addColorStop(1, 'rgba(122, 22, 4, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Tiny chopped cilantro & crushed pepper flecks
-  for (let i = 0; i < 65; i++) {
+  // Fine crushed garlic, pepper & tomato pulp flecks
+  for (let i = 0; i < 220; i++) {
     const x = rand() * S;
     const y = rand() * S;
-    ctx.fillStyle = rand() > 0.35 ? 'rgba(22, 92, 24, 0.72)' : 'rgba(42, 12, 4, 0.70)';
+    ctx.fillStyle = rand() > 0.3 ? 'rgba(42, 8, 2, 0.45)' : 'rgba(24, 98, 22, 0.48)';
     ctx.beginPath();
-    ctx.arc(x, y, 1.2 + rand() * 1.8, 0, Math.PI * 2);
+    ctx.arc(x, y, 0.8 + rand() * 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
