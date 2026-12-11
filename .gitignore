@@ -1,0 +1,7 @@
+node_modules/
+dist/
+shots/
+blender/*.blend
+blender/*.blend1
+*.log
+.DS_Store
