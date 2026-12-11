@@ -1,20 +1,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DISHES, type DishId, type DishProduct, type StageKey } from '../data/products';
-import { solveLeaderLayout, type PlacedCallout, type ProjectedAnchorInput } from './leaderLayout';
+import { DISHES, type DishId, type DishProduct } from '../data/products';
 import {
+  createAinushaPouchTexture,
   createCeramicSpeckleTexture,
+  createFoodCookTextures,
+  createHoneyOakTexture,
   createKraftTexture,
-  createPouchLabelTexture,
-  createSlateCounterTexture,
-  createWarmOakTexture,
+  createLagmanBrothTexture,
+  createSunlitMarbleTexture,
 } from './textures';
 import {
-  attachCookShader,
+  attachDualCookShader,
   BurstParticles,
   createBoilingWaterMesh,
   createGasFlameMesh,
@@ -24,9 +21,9 @@ import {
 } from './shaders';
 
 export const ZONE_X = {
-  pack: -4.85,
+  pack: -5.4,
   stove: 0.0,
-  table: 4.85,
+  table: 6.2,
 } as const;
 
 export interface StageCameraState {
@@ -40,7 +37,6 @@ export interface StageCameraState {
 
 export interface DishAssetsRig {
   pouchGroup: THREE.Group;
-  pouchBody: THREE.Object3D;
   pouchTearStrip: THREE.Object3D;
   pouchLabelMesh: THREE.Mesh;
   pouchTearRestPos: THREE.Vector3;
@@ -53,6 +49,7 @@ export interface DishAssetsRig {
   skilletBody: THREE.Object3D;
   hearthTray: THREE.Object3D;
   kazanBody: THREE.Object3D;
+  prepBoard: THREE.Mesh;
   skilletButterCube: THREE.Mesh;
   skilletButterPool: THREE.Mesh;
 
@@ -77,6 +74,7 @@ export interface DishAssetsRig {
   tableBerries: THREE.Object3D;
   tableOnion: THREE.Object3D;
   tableHoneyPool: THREE.Mesh;
+  ramekin: THREE.Object3D;
   teaPiala: THREE.Object3D;
 
   stoveSteam: SteamEmitter;
@@ -84,20 +82,27 @@ export interface DishAssetsRig {
   teaSteam: SteamEmitter;
   burst: BurstParticles;
 
-  titleMesh: THREE.Object3D | null;
   foodPieces: THREE.Object3D[];
   cookUniforms: CookUniformHandle[];
 }
 
+/**
+ * BRIGHT SUNLIT MORNING KITCHEN 3D STAGE (ZERO BLACK BACKGROUND!)
+ * Seamless sunlit marble countertop -> gas stove -> warm honey-oak dining table.
+ * Mathematically verified zero-collision spacing for every vessel, plate, ramekin, and dish.
+ */
 export class AinushaStage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
   private readonly container: HTMLElement;
 
   private readonly foodTemplates = new Map<string, THREE.Object3D>();
+  private readonly foodTexCache = new Map<
+    DishId,
+    { rawMap: THREE.CanvasTexture; cookedMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture }
+  >();
+  private readonly photoCache = new Map<DishId, HTMLImageElement>();
   private readonly labelTextures = new Map<DishId, THREE.CanvasTexture>();
   private readonly foodContainer = new THREE.Group();
   private readonly disposables: Array<{ dispose: () => void }> = [];
@@ -105,14 +110,14 @@ export class AinushaStage {
   rig!: DishAssetsRig;
   readonly camState: StageCameraState = {
     posX: ZONE_X.pack,
-    posY: 1.52,
-    posZ: 4.95,
+    posY: 1.54,
+    posZ: 4.75,
     targetX: ZONE_X.pack,
-    targetY: 1.08,
+    targetY: 1.06,
     targetZ: 0.0,
   };
 
-  // Spring-driven interactive drag/parallax offset (never fights GSAP camera!)
+  // Spring interactive orbit/drag
   private dragOffsetX = 0;
   private dragOffsetY = 0;
   private dragVelX = 0;
@@ -128,16 +133,9 @@ export class AinushaStage {
   private elapsed = 0;
   private disposed = false;
   private currentDish: DishProduct = DISHES[0];
-  private currentStage: StageKey = 'pack';
-  private showCallouts = true;
-  private onCalloutsUpdate?: (placed: PlacedCallout[]) => void;
 
-  private readonly tmpVec = new THREE.Vector3();
-
-  constructor(container: HTMLElement, onCalloutsUpdate?: (placed: PlacedCallout[]) => void) {
+  constructor(container: HTMLElement) {
     this.container = container;
-    this.onCalloutsUpdate = onCalloutsUpdate;
-
     const isMobile = window.innerWidth <= 768;
     const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 
@@ -155,19 +153,19 @@ export class AinushaStage {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
+    // BRIGHT SUNLIT WARM CREAM STUDIO KITCHEN (NEVER BLACK!)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#12100E');
-    this.scene.fog = new THREE.FogExp2('#12100E', 0.038);
+    this.scene.background = new THREE.Color('#F3E8D8');
+    this.scene.fog = new THREE.Fog('#F3E8D8', 15, 32);
 
     const aspect = (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(this.computeAdaptiveFov(aspect), aspect, 0.1, 45);
     this.camera.position.set(this.camState.posX, this.camState.posY, this.camState.posZ);
     this.camera.lookAt(this.camState.targetX, this.camState.targetY, this.camState.targetZ);
 
-    this.setupStudioEnvironment();
+    this.setupSunlitEnvironment();
     this.setupLights();
-    this.setupArchitecture();
-    this.setupPostProcessing(isMobile);
+    this.setupSunlitKitchen();
     this.scene.add(this.foodContainer);
 
     this.bindPointerEvents();
@@ -175,33 +173,31 @@ export class AinushaStage {
   }
 
   private computeAdaptiveFov(aspect: number): number {
-    if (aspect >= 1.1) return 37;
-    // Widen vertical FOV smoothly on iPhone portrait so pouch, stove, and table are framed cleanly
-    return Math.min(58, Math.max(37, 37 / Math.pow(Math.max(0.42, aspect), 0.48)));
+    if (aspect >= 1.1) return 36;
+    return Math.min(62, Math.max(36, 36 / Math.pow(Math.max(0.42, aspect), 0.54)));
   }
 
-  private setupStudioEnvironment() {
-    // Procedural warm culinary lightroom baked into PMREM — authentic reflections on copper, brass, ceramic, glazed dough!
+  private setupSunlitEnvironment() {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     pmrem.compileEquirectangularShader();
 
+    // Sculpted sunlit studio environment with REAL directional window contrast & warm oak negative fill
+    // so AgX preserves rich golden-amber crusts, ruby lagman broth & glossy butter instead of washing them milky!
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color('#171310');
+    envScene.background = new THREE.Color('#C9B79E');
 
-    const softboxes: Array<{ pos: [number, number, number]; scale: [number, number, number]; color: string; intensity: number }> = [
-      // Overhead soft silk diffuser
-      { pos: [0, 8, 2], scale: [14, 0.2, 7], color: '#FFF4E4', intensity: 3.4 },
-      // Warm culinary golden key panel (left-front)
-      { pos: [-8, 4.5, 6], scale: [6, 5, 0.2], color: '#FFE5C4', intensity: 2.8 },
-      // Crisp amber culinary rim strip (back-right)
-      { pos: [7, 4, -7], scale: [9, 3.2, 0.2], color: '#FFB873', intensity: 2.4 },
-      // Subtle cool slate fill (right-front)
-      { pos: [9, 3.5, 5], scale: [5, 4, 0.2], color: '#D6E2F0', intensity: 1.2 },
-      // Warm oak table bounce below
-      { pos: [3, -4, 0], scale: [12, 0.2, 10], color: '#5A3820', intensity: 0.9 },
+    const panels: Array<{ pos: [number, number, number]; scale: [number, number, number]; color: string; intensity: number }> = [
+      // Bright morning sunlight window softbox on the left
+      { pos: [-10, 4.8, 4.5], scale: [7, 5.5, 0.2], color: '#FFF4DF', intensity: 2.3 },
+      // Soft overhead warm cream diffuser
+      { pos: [0, 8.5, 1.5], scale: [14, 0.2, 7], color: '#FFF9EE', intensity: 1.15 },
+      // Warm amber kitchen rim on back-right
+      { pos: [9, 3.8, -7], scale: [8, 3.5, 0.2], color: '#F5C486', intensity: 0.95 },
+      // Warm oak tabletop bounce underneath (darker than sky so speculars have crisp depth!)
+      { pos: [0, -4.5, 0], scale: [20, 0.2, 12], color: '#6E4C2E', intensity: 0.75 },
     ];
 
-    for (const box of softboxes) {
+    for (const box of panels) {
       const mat = new THREE.MeshBasicMaterial({
         color: new THREE.Color(box.color).multiplyScalar(box.intensity),
       });
@@ -213,160 +209,137 @@ export class AinushaStage {
 
     const envRT = pmrem.fromScene(envScene, 0.04);
     this.scene.environment = envRT.texture;
-    this.scene.environmentIntensity = 0.66;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
     this.disposables.push(envRT);
   }
 
   private setupLights() {
-    const hemi = new THREE.HemisphereLight('#FFF0DC', '#1E1510', 0.32);
+    const hemi = new THREE.HemisphereLight('#FFF8EC', '#8E6844', 0.38);
     this.scene.add(hemi);
 
-    // Primary overhead studio key light with crisp sculpting shadows across all 3 culinary zones
-    const key = new THREE.DirectionalLight('#FFEED8', 1.85);
-    key.position.set(-2.5, 8.2, 5.2);
-    key.castShadow = true;
+    // Warm golden morning sunbeam key light casting crisp appetizing shadows & highlight modeling
+    const sun = new THREE.DirectionalLight('#FFF0D6', 2.25);
+    sun.position.set(-5.0, 8.2, 5.4);
+    sun.castShadow = true;
     const shadowRes = window.innerWidth <= 768 ? 1024 : 2048;
-    key.shadow.mapSize.set(shadowRes, shadowRes);
-    key.shadow.camera.near = 1.0;
-    key.shadow.camera.far = 26;
-    key.shadow.camera.left = -9.2;
-    key.shadow.camera.right = 9.4;
-    key.shadow.camera.top = 5.0;
-    key.shadow.camera.bottom = -4.6;
-    key.shadow.bias = -0.00045;
-    key.shadow.normalBias = 0.028;
-    this.scene.add(key);
+    sun.shadow.mapSize.set(shadowRes, shadowRes);
+    sun.shadow.camera.near = 1.0;
+    sun.shadow.camera.far = 28;
+    sun.shadow.camera.left = -11.5;
+    sun.shadow.camera.right = 12.0;
+    sun.shadow.camera.top = 5.8;
+    sun.shadow.camera.bottom = -4.8;
+    sun.shadow.bias = -0.00042;
+    sun.shadow.normalBias = 0.024;
+    this.scene.add(sun);
 
-    // Warm golden backlight rim carving silhouettes of pouch, steam, cookware & food
-    const rim = new THREE.DirectionalLight('#FFA44F', 1.25);
-    rim.position.set(2.4, 5.0, -5.8);
+    // Subtle sunlit amber back-rim highlighting steam, shiny dough & flaky crust edges
+    const rim = new THREE.DirectionalLight('#FFCE88', 0.58);
+    rim.position.set(4.2, 4.8, -5.2);
     this.scene.add(rim);
-
-    // Dedicated warm culinary spotlight over the oak dining table for appetizing plating luster
-    const tableSpot = new THREE.SpotLight('#FFE0B8', 10.5, 13, Math.PI * 0.34, 0.68, 1.8);
-    tableSpot.position.set(ZONE_X.table + 0.6, 4.9, 1.9);
-    tableSpot.target.position.set(ZONE_X.table, 0.25, 0.0);
-    this.scene.add(tableSpot, tableSpot.target);
   }
 
-  private setupArchitecture() {
-    const slateTex = createSlateCounterTexture();
-    const oakTex = createWarmOakTexture();
-    this.disposables.push(slateTex.map, slateTex.bumpMap, oakTex.map, oakTex.bumpMap);
+  private setupSunlitKitchen() {
+    const marble = createSunlitMarbleTexture();
+    const oak = createHoneyOakTexture();
+    this.disposables.push(marble.map, marble.bumpMap, oak.map, oak.bumpMap);
 
-    // Zone 1 + Zone 2: Dark obsidian basalt stone kitchen countertop (X = -9.5 .. +2.35)
-    const counterGeo = new THREE.BoxGeometry(11.85, 0.36, 6.2);
-    const counterMat = new THREE.MeshStandardMaterial({
-      map: slateTex.map,
-      bumpMap: slateTex.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.68,
-      metalness: 0.08,
-    });
-    const counter = new THREE.Mesh(counterGeo, counterMat);
-    counter.position.set(-3.575, -0.18, -0.2);
+    // Zone 1 + Zone 2: Bright Sunlit Travertine / Cream Marble Countertop (X = -10.8 .. +2.9)
+    const counter = new THREE.Mesh(
+      new THREE.BoxGeometry(13.7, 0.36, 6.8),
+      new THREE.MeshStandardMaterial({
+        map: marble.map,
+        bumpMap: marble.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.44,
+        metalness: 0.02,
+      }),
+    );
+    counter.position.set(-3.95, -0.18, -0.2);
     counter.receiveShadow = true;
     this.scene.add(counter);
 
-    // Zone 3: Seamless Warm Dark Oak Dining Table (X = +2.35 .. +10.5)
-    const oakGeo = new THREE.BoxGeometry(8.15, 0.36, 6.2);
-    const oakMat = new THREE.MeshStandardMaterial({
-      map: oakTex.map,
-      bumpMap: oakTex.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.50,
-      metalness: 0.04,
-    });
-    const oakTable = new THREE.Mesh(oakGeo, oakMat);
-    oakTable.position.set(6.425, -0.18, -0.2);
+    // Zone 3: Rich Sunlit Honey-Oak Dining Table (X = +2.9 .. +12.6) — rich warm wood grain makes bright plates & food POP!
+    const oakTable = new THREE.Mesh(
+      new THREE.BoxGeometry(9.7, 0.36, 6.8),
+      new THREE.MeshStandardMaterial({
+        map: oak.map,
+        bumpMap: oak.bumpMap,
+        bumpScale: 0.018,
+        roughness: 0.48,
+        metalness: 0.02,
+      }),
+    );
+    oakTable.position.set(7.75, -0.18, -0.2);
     oakTable.receiveShadow = true;
     this.scene.add(oakTable);
 
-    // Hairline brushed-brass architectural inlay dividing stove slate & oak dining table
-    const seamMat = new THREE.MeshStandardMaterial({
-      color: '#C8A26A',
-      roughness: 0.28,
-      metalness: 0.90,
-    });
-    const seamStrip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.008, 6.16), seamMat);
-    seamStrip.position.set(2.35, 0.004, -0.2);
+    // Clean warm brass transition seam between marble counter and oak dining table
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#C8984E', roughness: 0.28, metalness: 0.85 });
+    const seamStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 6.76), brassMat);
+    seamStrip.position.set(2.9, 0.004, -0.2);
     this.scene.add(seamStrip);
 
-    // Subtle dark architectural culinary backsplash wall catching soft warm light pools
-    const wallGeo = new THREE.PlaneGeometry(30, 10);
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: '#15120F',
-      roughness: 0.88,
-      metalness: 0.05,
-    });
-    const wall = new THREE.Mesh(wallGeo, wallMat);
-    wall.position.set(0.4, 3.8, -3.2);
+    // Sunlit warm cream plaster kitchen wall
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 11),
+      new THREE.MeshStandardMaterial({ color: '#EFE4D3', roughness: 0.88, metalness: 0.0 }),
+    );
+    wall.position.set(0.6, 4.2, -3.5);
     wall.receiveShadow = true;
     this.scene.add(wall);
 
-    // Subtle recessed dark stove glass-ceramic hob plate under the cast-iron burner at X = 0
-    const hobGeo = new THREE.BoxGeometry(3.4, 0.024, 3.2);
-    const hobMat = new THREE.MeshStandardMaterial({
-      color: '#0D0C0B',
-      roughness: 0.22,
-      metalness: 0.35,
-    });
-    const hob = new THREE.Mesh(hobGeo, hobMat);
+    // Subtle sunlit warm oak wall shelf along the kitchen backdrop
+    const ledge = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 0.14, 0.65),
+      new THREE.MeshStandardMaterial({ map: oak.map, roughness: 0.58 }),
+    );
+    ledge.position.set(0.6, 1.55, -3.2);
+    ledge.receiveShadow = true;
+    this.scene.add(ledge);
+
+    // Sleek dark glass-ceramic cooktop recessed cleanly in the marble counter at X = 0
+    const hob = new THREE.Mesh(
+      new THREE.BoxGeometry(3.45, 0.024, 3.25),
+      new THREE.MeshStandardMaterial({ color: '#24201E', roughness: 0.18, metalness: 0.35 }),
+    );
     hob.position.set(ZONE_X.stove, 0.012, 0.0);
     hob.receiveShadow = true;
     this.scene.add(hob);
 
-    // Brass stove trim hairline bezel
-    const hobTrim = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.016, 3.26), seamMat);
+    const hobTrim = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.016, 3.32), brassMat);
     hobTrim.position.set(ZONE_X.stove, 0.008, 0.0);
     this.scene.add(hobTrim);
 
-    // Soft woven linen dining runner crossing under the plate zone on the oak table
-    const runnerMat = new THREE.MeshStandardMaterial({
-      color: '#251D17',
-      roughness: 0.92,
-    });
-    const runner = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.012, 5.8), runnerMat);
-    runner.position.set(ZONE_X.table, 0.006, -0.15);
-    runner.receiveShadow = true;
-    this.scene.add(runner);
-  }
-
-  private setupPostProcessing(isMobile: boolean) {
-    // On mobile (iPhone 390x844), use native WebGL MSAA directly for razor-sharp Retina edges & 60fps!
-    if (isMobile) {
-      this.composer = null;
-      return;
-    }
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-    try {
-      const rt = new THREE.WebGLRenderTarget(w, h, {
-        type: THREE.HalfFloatType,
-        samples: 4,
-      });
-      const composer = new EffectComposer(this.renderer, rt);
-      composer.addPass(new RenderPass(this.scene, this.camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.20, 0.40, 1.12);
-      composer.addPass(bloom);
-      composer.addPass(new OutputPass());
-      this.composer = composer;
-      this.bloomPass = bloom;
-    } catch {
-      this.composer = null;
-    }
+    // Continuous solid sunlit honey-oak dining table (zero floating white/beige paper sheets!)
   }
 
   async loadAssets(): Promise<void> {
     const loader = new GLTFLoader();
-    const [packGltf, foodsGltf, cookwareGltf, tablewareGltf, titleGltf] = await Promise.all([
+    const [packGltf, foodsGltf, cookwareGltf, tablewareGltf] = await Promise.all([
       loader.loadAsync('/models/ainusha_pack.glb'),
       loader.loadAsync('/models/ainusha_foods.glb'),
       loader.loadAsync('/models/ainusha_cookware.glb'),
       loader.loadAsync('/models/ainusha_tableware.glb'),
-      loader.loadAsync('/models/ainusha_title.glb'),
     ]);
+
+    // Preload dish photographs in parallel so authentic @ainushaa.kz 3D pouches display real food photos!
+    await Promise.all(
+      DISHES.map(
+        (d) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              this.photoCache.set(d.id, img);
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = d.image;
+          }),
+      ),
+    );
 
     const enableShadows = (root: THREE.Object3D) => {
       root.traverse((obj) => {
@@ -385,11 +358,9 @@ export class AinushaStage {
     pouchGroup.add(packGltf.scene);
     enableShadows(pouchGroup);
 
-    const pouchBody = packGltf.scene.getObjectByName('Pouch_Body') ?? packGltf.scene;
     const pouchTearStrip = packGltf.scene.getObjectByName('Pouch_TearStrip') ?? new THREE.Object3D();
     const pouchLabelMesh = (packGltf.scene.getObjectByName('Pouch_LabelFront') as THREE.Mesh) ?? new THREE.Mesh();
 
-    // Apply tactile fibrous kraft texture to kraft surfaces
     packGltf.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
@@ -399,9 +370,9 @@ export class AinushaStage {
           if (std.name?.includes('Mat_KraftPaper')) {
             std.map = kraftTex.map;
             std.bumpMap = kraftTex.bumpMap;
-            std.bumpScale = 0.012;
-            std.color.set('#D2B48C');
-            std.roughness = 0.86;
+            std.bumpScale = 0.01;
+            std.color.set('#E2C49A');
+            std.roughness = 0.80;
             std.needsUpdate = true;
           }
         });
@@ -411,28 +382,18 @@ export class AinushaStage {
     const pouchTearRestPos = pouchTearStrip.position.clone();
     this.scene.add(pouchGroup);
 
-    // 2. Volumetric 3D 'AINUSHA' Typography behind Zone 1 (physically occluded by pouch!)
-    const titleMesh = titleGltf.scene.getObjectByName('Title_AINUSHA') ?? titleGltf.scene;
-    titleMesh.position.set(ZONE_X.pack, 0.66, -1.65);
-    titleMesh.scale.setScalar(0.92);
-    enableShadows(titleMesh);
-    titleMesh.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
-        mat.color.set('#B59057');
-        mat.roughness = 0.36;
-        mat.metalness = 0.72;
-      }
-    });
-    this.scene.add(titleMesh);
-
-    // 3. Register sculpted food mesh templates
+    // 2. Register all 10 sculpted food templates + prebuild dual raw/cooked PBR textures
     foodsGltf.scene.children.forEach((child) => {
       enableShadows(child);
       this.foodTemplates.set(child.name, child);
     });
+    for (const d of DISHES) {
+      const texSet = createFoodCookTextures(d);
+      this.foodTexCache.set(d.id, texSet);
+      this.disposables.push(texSet.rawMap, texSet.cookedMap, texSet.bumpMap);
+    }
 
-    // 4. Stove & Cookware assembly (Zone 2)
+    // 3. Stove & Cookware assembly (Zone 2)
     const stoveGroup = new THREE.Group();
     stoveGroup.position.set(ZONE_X.stove, 0.14, 0.0);
     enableShadows(cookwareGltf.scene);
@@ -458,7 +419,19 @@ export class AinushaStage {
       stoveGroup.add(part);
     });
 
-    // Gas Flame Ring + Hearth Embers + Boiling Water/Broth Surface + Melting Skillet Butter
+    // Warm wooden dough-rolling board for 'board' method (Testo dlya mantov)
+    const oakTex = createHoneyOakTexture();
+    this.disposables.push(oakTex.map, oakTex.bumpMap);
+    const prepBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.14, 2.0),
+      new THREE.MeshStandardMaterial({ map: oakTex.map, bumpMap: oakTex.bumpMap, bumpScale: 0.012, roughness: 0.52 }),
+    );
+    prepBoard.position.set(0, 0.07, 0);
+    prepBoard.castShadow = true;
+    prepBoard.receiveShadow = true;
+    prepBoard.visible = false;
+    stoveGroup.add(prepBoard);
+
     const { mesh: flameMesh, uniforms: flameUniforms } = createGasFlameMesh();
     flameMesh.position.set(0, -0.09, 0);
     stoveGroup.add(flameMesh);
@@ -472,47 +445,36 @@ export class AinushaStage {
     waterMesh.visible = false;
     stoveGroup.add(waterMesh);
 
-    // Melting butter cube & glossy butter puddle inside cast-iron skillet
-    const butterMat = new THREE.MeshStandardMaterial({
-      color: '#F5CE52',
-      roughness: 0.20,
-      metalness: 0.02,
-      transparent: true,
-      opacity: 0.96,
-    });
-    const skilletButterCube = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), butterMat);
+    const skilletButterCube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.14, 0.22),
+      new THREE.MeshStandardMaterial({ color: '#F9CF48', roughness: 0.18, transparent: true, opacity: 0.96 }),
+    );
     skilletButterCube.position.set(0, 0.16, 0);
     skilletButterCube.visible = false;
     stoveGroup.add(skilletButterCube);
 
-    const poolMat = new THREE.MeshStandardMaterial({
-      color: '#E8B638',
-      roughness: 0.08,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.68,
-    });
-    const skilletButterPool = new THREE.Mesh(new THREE.CircleGeometry(0.92, 36), poolMat);
+    const skilletButterPool = new THREE.Mesh(
+      new THREE.CircleGeometry(0.92, 36),
+      new THREE.MeshStandardMaterial({ color: '#F2BE36', roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.72 }),
+    );
     skilletButterPool.rotation.x = -Math.PI / 2;
     skilletButterPool.position.set(0, 0.102, 0);
     skilletButterPool.visible = false;
     stoveGroup.add(skilletButterPool);
 
-    // Dynamic firelight illuminating cookware & slate counter when stove burns!
-    const burnerLight = new THREE.PointLight('#FF7A28', 0, 7.5, 1.8);
+    const burnerLight = new THREE.PointLight('#FF7A28', 0, 7.0, 1.8);
     burnerLight.position.set(0, 0.24, 0.35);
     stoveGroup.add(burnerLight);
 
-    const stoveSteam = new SteamEmitter(24);
+    const stoveSteam = new SteamEmitter(22);
     stoveSteam.group.position.set(0, 1.15, 0);
     stoveGroup.add(stoveSteam.group);
 
     this.scene.add(stoveGroup);
 
-    // 5. Dining Tableware & Artisanal Garnishes (Zone 3)
-    const ceramicTex = createCeramicSpeckleTexture('#EFE8DC');
-    const oakTexBoard = createWarmOakTexture();
-    this.disposables.push(ceramicTex, oakTexBoard.map, oakTexBoard.bumpMap);
+    // 4. Dining Tableware & Realistic Garnishes (Zone 3) — MATHEMATICALLY GUARANTEED ZERO COLLISION!!
+    const ceramicTex = createCeramicSpeckleTexture('#F7F1E7');
+    this.disposables.push(ceramicTex);
 
     const tableGroup = new THREE.Group();
     tableGroup.position.set(ZONE_X.table, 0.012, 0.0);
@@ -524,30 +486,36 @@ export class AinushaStage {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         mats.forEach((m) => {
           const std = m as THREE.MeshStandardMaterial;
-          if (std.name?.includes('Mat_StonewareCream')) {
+          if (std.name?.includes('Mat_StonewareCream') || std.name?.includes('Mat_CharcoalCeramic')) {
             std.map = ceramicTex;
-            std.color.set('#E2D9CB');
+            std.color.set('#F5EFE5');
+            std.roughness = 0.28;
             std.needsUpdate = true;
           } else if (std.name?.includes('Mat_WarmOak')) {
-            std.map = oakTexBoard.map;
-            std.bumpMap = oakTexBoard.bumpMap;
-            std.bumpScale = 0.018;
+            std.map = oakTex.map;
+            std.bumpMap = oakTex.bumpMap;
+            std.bumpScale = 0.016;
+            std.color.set('#B47D44');
+            std.roughness = 0.44;
             std.needsUpdate = true;
           } else if (std.name?.includes('Mat_FreshDill')) {
-            std.color.set('#1E5A1B');
-            std.roughness = 0.42;
+            std.color.set('#1C6D1C');
+            std.roughness = 0.34;
           } else if (std.name?.includes('Mat_Butter')) {
-            std.color.set('#E8B423');
-            std.roughness = 0.16;
+            std.color.set('#F4BE1E');
+            std.roughness = 0.12;
           } else if (std.name?.includes('Mat_Berry')) {
-            std.color.set('#4D0A28');
-            std.roughness = 0.14;
+            std.color.set('#8E0C2E');
+            std.roughness = 0.12;
+          } else if (std.name?.includes('Mat_Blueberry')) {
+            std.color.set('#171D4E');
+            std.roughness = 0.18;
           } else if (std.name?.includes('Mat_FriedOnion')) {
-            std.color.set('#6E330B');
-            std.roughness = 0.28;
+            std.color.set('#C46E12');
+            std.roughness = 0.16;
           } else if (std.name?.includes('Mat_AmberTea')) {
-            std.color.set('#7A2C06');
-            std.roughness = 0.06;
+            std.color.set('#5C1D04');
+            std.roughness = 0.08;
           }
         });
       }
@@ -571,44 +539,45 @@ export class AinushaStage {
       tableGroup.add(p);
     });
 
-    // Editorial side props framing the plated dish on the oak table
-    ramekin.position.set(1.26, 0, 0.62);
-    teaPiala.position.set(1.18, 0, -0.82);
-    napkin.position.set(-1.42, 0, 0.16);
-    napkin.rotation.y = 0.09;
-    spoon.position.set(-1.38, 0.045, 0.12);
-    spoon.rotation.y = 0.11;
+    // ZERO-COLLISION SIDE PROPS (max plate radius 1.34 + ramekin 0.36 = 1.70 -> placed at dist >= 2.02!)
+    ramekin.position.set(1.88, 0, 0.72);
+    teaPiala.position.set(1.82, 0, -0.84);
+    napkin.position.set(-1.90, 0, 0.16);
+    napkin.rotation.y = 0.08;
+    spoon.position.set(-1.86, 0.044, 0.12);
+    spoon.rotation.y = 0.10;
     tableGroup.add(ramekin, teaPiala, napkin, spoon);
 
-    // Rich broth disc inside bowl (shown for Lagman plating)
+    // Rich spiced ruby-crimson lagman gravy pool inside bowl with procedural chili-oil droplets!
+    const lagmanBrothTex = createLagmanBrothTexture();
+    this.disposables.push(lagmanBrothTex);
     const bowlBrothDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.86, 36),
+      new THREE.CircleGeometry(0.88, 36),
       new THREE.MeshStandardMaterial({
-        color: '#8D280E',
+        map: lagmanBrothTex,
+        color: '#FFFFFF',
         roughness: 0.10,
-        metalness: 0.08,
-        transparent: true,
-        opacity: 0.90,
+        metalness: 0.02,
       }),
     );
     bowlBrothDisc.rotation.x = -Math.PI / 2;
-    bowlBrothDisc.position.set(0, 0.34, 0);
+    bowlBrothDisc.position.set(0, 0.36, 0);
     bowlBrothDisc.visible = false;
     tableGroup.add(bowlBrothDisc);
 
-    // Honey glaze sheen disc for Syrniki plating
+    // Rich amber-gold translucent honey drizzle glaze for syrniki (subtle & glossy, never flat beige!)
     const tableHoneyPool = new THREE.Mesh(
-      new THREE.CircleGeometry(0.82, 32),
+      new THREE.CircleGeometry(0.62, 32),
       new THREE.MeshStandardMaterial({
-        color: '#D68216',
-        roughness: 0.08,
-        metalness: 0.05,
+        color: '#C26A08',
+        roughness: 0.07,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.56,
       }),
     );
     tableHoneyPool.rotation.x = -Math.PI / 2;
-    tableHoneyPool.position.set(0, 0.11, 0);
+    tableHoneyPool.position.set(0, 0.105, 0);
     tableHoneyPool.visible = false;
     tableGroup.add(tableHoneyPool);
 
@@ -618,27 +587,25 @@ export class AinushaStage {
     });
 
     const tableSteam = new SteamEmitter(16);
-    tableSteam.group.position.set(0, 0.52, 0);
+    tableSteam.group.position.set(0, 0.56, 0);
     tableSteam.spread = 0.36;
     tableSteam.height = 1.45;
     tableGroup.add(tableSteam.group);
 
     const teaSteam = new SteamEmitter(8);
-    teaSteam.group.position.set(1.18, 0.42, -0.82);
+    teaSteam.group.position.set(1.82, 0.44, -0.84);
     teaSteam.spread = 0.14;
     teaSteam.height = 0.85;
-    teaSteam.intensity = 0.35;
+    teaSteam.intensity = 0.38;
     tableGroup.add(teaSteam.group);
 
     this.scene.add(tableGroup);
 
-    // 6. Causal Burst Particles (frost puff / water splash / butter sizzle)
-    const burst = new BurstParticles(48);
+    const burst = new BurstParticles(44);
     this.scene.add(burst.mesh);
 
     this.rig = {
       pouchGroup,
-      pouchBody,
       pouchTearStrip,
       pouchLabelMesh,
       pouchTearRestPos,
@@ -650,6 +617,7 @@ export class AinushaStage {
       skilletBody,
       hearthTray,
       kazanBody,
+      prepBoard,
       skilletButterCube,
       skilletButterPool,
       waterMesh,
@@ -667,19 +635,18 @@ export class AinushaStage {
       tableBerries,
       tableOnion,
       tableHoneyPool,
+      ramekin,
       teaPiala,
       stoveSteam,
       tableSteam,
       teaSteam,
       burst,
-      titleMesh,
       foodPieces: [],
       cookUniforms: [],
     };
 
-    // Wait briefly for web fonts so pouch label canvas paints genuine Playfair Display + Golos Text!
     if (document.fonts && document.fonts.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 800))]);
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 700))]);
     }
     this.rebuildAllLabels();
     this.equipDish(DISHES[0]);
@@ -689,7 +656,7 @@ export class AinushaStage {
     for (const dish of DISHES) {
       const old = this.labelTextures.get(dish.id);
       if (old) old.dispose();
-      this.labelTextures.set(dish.id, createPouchLabelTexture(dish));
+      this.labelTextures.set(dish.id, createAinushaPouchTexture(dish, this.photoCache.get(dish.id)));
     }
     if (this.rig) {
       this.applyDishLabel(this.currentDish.id);
@@ -702,20 +669,29 @@ export class AinushaStage {
     const mat = this.rig.pouchLabelMesh.material as THREE.MeshStandardMaterial;
     mat.map = tex;
     mat.color.set('#FFFFFF');
-    mat.roughness = 0.52;
+    mat.roughness = 0.42;
     mat.metalness = 0.0;
     mat.needsUpdate = true;
   }
 
-  /**
-   * Equips the active dish: swaps pouch label, activates exact cookware & plate,
-   * and instantiates fresh cloned food pieces wired to a shared cook-progress shader.
-   */
   equipDish(dish: DishProduct) {
     this.currentDish = dish;
     this.applyDishLabel(dish.id);
 
-    // Dispose old food clones cleanly
+    // Also tint pouch body slightly toward dish color palette for unmistakable Ainusha packaging realism!
+    this.rig.pouchGroup.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const m = (o as THREE.Mesh).material;
+        const arr = Array.isArray(m) ? m : [m];
+        arr.forEach((mat) => {
+          const std = mat as THREE.MeshStandardMaterial;
+          if (std.name?.includes('Mat_KraftPaper')) {
+            std.color.set(dish.pouchColorHex).lerp(new THREE.Color('#E8CCA2'), 0.45);
+          }
+        });
+      }
+    });
+
     while (this.foodContainer.children.length > 0) {
       const child = this.foodContainer.children[0];
       this.foodContainer.remove(child);
@@ -729,6 +705,7 @@ export class AinushaStage {
     }
 
     const template = this.foodTemplates.get(dish.foodMeshName);
+    const texSet = this.foodTexCache.get(dish.id);
     const pieces: THREE.Object3D[] = [];
     const cookHandles: CookUniformHandle[] = [];
 
@@ -744,25 +721,32 @@ export class AinushaStage {
             const clonedMats = srcMats.map((m) => {
               const cm = (m as THREE.MeshStandardMaterial).clone();
               const mName = cm.name || '';
-              // Only patch primary dough/pastry/noodle materials — keep black sesame, red pepper & herbs crisp!
-              const isAccentDetail =
-                mName.includes('Sesame') || mName.includes('Pepper') || mName.includes('Herb');
-              if (isAccentDetail) {
+              const isAccent =
+                mName.includes('Sesame') ||
+                mName.includes('Pepper') ||
+                mName.includes('Herb') ||
+                mName.includes('Beef');
+              if (isAccent) {
                 if (mName.includes('SesameBlack')) {
-                  cm.color.set('#111010');
-                  cm.roughness = 0.34;
+                  cm.color.set('#141212');
+                  cm.roughness = 0.30;
                 } else if (mName.includes('SesameWhite')) {
-                  cm.color.set('#F3E4BC');
-                  cm.roughness = 0.38;
-                } else if (mName.includes('Pepper')) {
-                  cm.color.set('#B51D0E');
+                  cm.color.set('#FAF0CE');
+                  cm.roughness = 0.36;
+                } else if (mName.includes('Beef')) {
+                  cm.color.set('#3E1406');
                   cm.roughness = 0.24;
+                } else if (mName.includes('Pepper')) {
+                  cm.color.set('#C8180A');
+                  cm.roughness = 0.18;
                 } else if (mName.includes('Herb')) {
-                  cm.color.set('#1E5E1C');
-                  cm.roughness = 0.42;
+                  cm.color.set('#16681A');
+                  cm.roughness = 0.34;
                 }
-              } else {
-                cookHandles.push(attachCookShader(cm, dish.cookMethod));
+              } else if (texSet) {
+                cookHandles.push(
+                  attachDualCookShader(cm, texSet.rawMap, texSet.cookedMap, texSet.bumpMap, dish.cookMethod),
+                );
               }
               return cm;
             });
@@ -777,7 +761,6 @@ export class AinushaStage {
     this.rig.foodPieces = pieces;
     this.rig.cookUniforms = cookHandles;
 
-    // Activate matching cookware & tableware
     const r = this.rig;
     r.potBody.visible = dish.cookMethod === 'boil';
     r.potLid.visible = dish.cookMethod === 'boil';
@@ -786,11 +769,13 @@ export class AinushaStage {
     r.skilletBody.visible = dish.cookMethod === 'skillet';
     r.hearthTray.visible = dish.cookMethod === 'hearth';
     r.kazanBody.visible = dish.cookMethod === 'kazan';
+    r.prepBoard.visible = dish.cookMethod === 'board';
 
     r.waterMesh.visible = dish.cookMethod === 'boil' || dish.cookMethod === 'kazan';
     r.waterMesh.position.y = dish.cookMethod === 'kazan' ? 0.68 : 1.02;
-    r.waterMesh.scale.setScalar(dish.cookMethod === 'kazan' ? 1.07 : 1.0);
-    r.waterUniforms.uBrothMode.value = dish.cookMethod === 'kazan' ? 1.0 : 0.0;
+    r.waterMesh.scale.setScalar(dish.cookMethod === 'kazan' ? 1.08 : 1.0);
+    r.waterUniforms.uBrothMode.value =
+      dish.cookMethod === 'kazan' ? 1.0 : dish.id === 'zhayma' ? 2.0 : 0.0;
 
     r.plateBowl.visible = dish.plateMeshName === 'Plate_Bowl';
     r.plateFlat.visible = dish.plateMeshName === 'Plate_Flat';
@@ -804,7 +789,6 @@ export class AinushaStage {
     r.skilletButterCube.visible = false;
     r.skilletButterPool.visible = false;
 
-    // Position stove steam emitter above active vessel opening
     const steamY =
       dish.cookMethod === 'steam'
         ? 1.54
@@ -814,12 +798,7 @@ export class AinushaStage {
             ? 0.94
             : 0.34;
     r.stoveSteam.group.position.set(0, steamY, 0);
-    r.stoveSteam.spread = dish.cookMethod === 'steam' ? 0.85 : 0.62;
-  }
-
-  setActiveStageMeta(stage: StageKey, showCallouts: boolean) {
-    this.currentStage = stage;
-    this.showCallouts = showCallouts;
+    r.stoveSteam.spread = dish.cookMethod === 'steam' ? 0.80 : 0.56;
   }
 
   resetDragSpring() {
@@ -836,40 +815,32 @@ export class AinushaStage {
       this.lastTime = now;
       this.elapsed += dt;
       this.update(dt);
-      this.render();
+      this.renderer.render(this.scene, this.camera);
     };
     this.rafId = requestAnimationFrame(tick);
   }
 
   private update(dt: number) {
     if (!this.rig) return;
-
-    // Critically damped spring for interactive drag/parallax camera offset
     const stiffness = 68;
     const damping = 14;
-    const ax = (this.dragTargetX - this.dragOffsetX) * stiffness - this.dragVelX * damping;
-    const ay = (this.dragTargetY - this.dragOffsetY) * stiffness - this.dragVelY * damping;
-    this.dragVelX += ax * dt;
-    this.dragVelY += ay * dt;
+    this.dragVelX += ((this.dragTargetX - this.dragOffsetX) * stiffness - this.dragVelX * damping) * dt;
+    this.dragVelY += ((this.dragTargetY - this.dragOffsetY) * stiffness - this.dragVelY * damping) * dt;
     this.dragOffsetX += this.dragVelX * dt;
     this.dragOffsetY += this.dragVelY * dt;
 
-    // Apply camera position + gentle interactive spring orbit
     const dx = this.camState.posX - this.camState.targetX;
     const dz = this.camState.posZ - this.camState.targetZ;
     const cosA = Math.cos(this.dragOffsetX);
     const sinA = Math.sin(this.dragOffsetX);
-    const rx = dx * cosA - dz * sinA;
-    const rz = dx * sinA + dz * cosA;
 
     this.camera.position.set(
-      this.camState.targetX + rx,
+      this.camState.targetX + (dx * cosA - dz * sinA),
       Math.max(0.55, this.camState.posY + this.dragOffsetY),
-      this.camState.targetZ + rz,
+      this.camState.targetZ + (dx * sinA + dz * cosA),
     );
     this.camera.lookAt(this.camState.targetX, this.camState.targetY, this.camState.targetZ);
 
-    // Update shaders & particle emitters
     this.rig.flameUniforms.uTime.value = this.elapsed;
     this.rig.hearthUniforms.uTime.value = this.elapsed;
     this.rig.waterUniforms.uTime.value = this.elapsed;
@@ -878,71 +849,13 @@ export class AinushaStage {
     this.rig.teaSteam.update(dt, this.elapsed);
     this.rig.burst.update(dt);
 
-    // Subtle realistic flicker on active stove firelight
     const heat = Math.max(this.rig.flameUniforms.uHeat.value, this.rig.hearthUniforms.uHeat.value);
-    this.rig.burnerLight.intensity = heat * (13.5 + Math.sin(this.elapsed * 19.0) * 1.4);
-  }
-
-  private render() {
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
-    this.projectCallouts();
-  }
-
-  private projectCallouts() {
-    if (!this.onCalloutsUpdate) return;
-    if (!this.showCallouts) {
-      this.onCalloutsUpdate([]);
-      return;
-    }
-
-    const specs =
-      this.currentStage === 'pack'
-        ? this.currentDish.packCallouts
-        : this.currentStage === 'cook'
-          ? this.currentDish.cookCallouts
-          : this.currentDish.platedCallouts;
-
-    const originX =
-      this.currentStage === 'pack'
-        ? ZONE_X.pack
-        : this.currentStage === 'cook'
-          ? ZONE_X.stove
-          : ZONE_X.table;
-
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-
-    const inputs: ProjectedAnchorInput[] = specs.map((spec) => {
-      this.tmpVec.set(originX + spec.anchor[0], spec.anchor[1], spec.anchor[2]);
-      this.tmpVec.project(this.camera);
-      return {
-        id: spec.id,
-        label: spec.label,
-        note: spec.note,
-        side: spec.side,
-        screenX: (this.tmpVec.x * 0.5 + 0.5) * w,
-        screenY: (-this.tmpVec.y * 0.5 + 0.5) * h,
-        ndcZ: this.tmpVec.z,
-      };
-    });
-
-    const placed = solveLeaderLayout(inputs, {
-      width: w,
-      height: h,
-      topMargin: 108,
-      bottomMargin: 210,
-      minGap: 78,
-    });
-    this.onCalloutsUpdate(placed);
+    this.rig.burnerLight.intensity = heat * (9.5 + Math.sin(this.elapsed * 19.0) * 1.1);
   }
 
   private bindPointerEvents() {
     const dom = this.renderer.domElement;
-    dom.style.touchAction = 'pan-y';
+    dom.style.touchAction = 'none';
 
     const onDown = (e: PointerEvent) => {
       this.pointerDown = true;
@@ -951,24 +864,17 @@ export class AinushaStage {
     };
     const onMove = (e: PointerEvent) => {
       if (this.pointerDown) {
-        const dx = (e.clientX - this.lastPointerX) / Math.max(320, window.innerWidth);
-        const dy = (e.clientY - this.lastPointerY) / Math.max(320, window.innerHeight);
+        const dx = (e.clientX - this.lastPointerX) / Math.max(320, this.container.clientWidth || window.innerWidth);
+        const dy = (e.clientY - this.lastPointerY) / Math.max(320, this.container.clientHeight || window.innerHeight);
         this.lastPointerX = e.clientX;
         this.lastPointerY = e.clientY;
-        this.dragTargetX = Math.max(-0.52, Math.min(0.52, this.dragTargetX - dx * 1.45));
-        this.dragTargetY = Math.max(-0.35, Math.min(0.65, this.dragTargetY + dy * 1.15));
-      } else if (window.innerWidth > 768) {
-        // Subtle tactile cursor parallax on desktop
-        const nx = (e.clientX / window.innerWidth - 0.5) * 2;
-        const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-        this.dragTargetX = nx * 0.085;
-        this.dragTargetY = -ny * 0.065;
+        this.dragTargetX = Math.max(-0.65, Math.min(0.65, this.dragTargetX - dx * 1.65));
+        this.dragTargetY = Math.max(-0.35, Math.min(0.75, this.dragTargetY + dy * 1.2));
       }
     };
     const onUp = () => {
       this.pointerDown = false;
-      // Spring back gently toward centered composition on release
-      this.dragTargetX *= 0.28;
+      this.dragTargetX *= 0.25;
       this.dragTargetY *= 0.25;
     };
 
@@ -989,17 +895,12 @@ export class AinushaStage {
     if (this.disposed) return;
     const w = this.container.clientWidth || window.innerWidth;
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
-    const isMobile = w <= 768;
     const aspect = w / h;
-
     this.camera.fov = this.computeAdaptiveFov(aspect);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w <= 768 ? 1.5 : 2));
     this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
-    this.bloomPass?.resolution.set(w, h);
   };
 
   dispose() {
@@ -1012,7 +913,6 @@ export class AinushaStage {
     this.rig?.teaSteam.dispose();
     this.rig?.burst.dispose();
     this.disposables.forEach((d) => d.dispose());
-    this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

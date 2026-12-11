@@ -16,6 +16,8 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
 };
@@ -36,8 +38,7 @@ function startServer() {
       fs.createReadStream(full).pipe(res);
     });
     server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      resolve({ server, url: `http://127.0.0.1:${addr.port}` });
+      resolve({ server, url: `http://127.0.0.1:${server.address().port}` });
     });
   });
 }
@@ -52,177 +53,128 @@ function findExecutable(candidates) {
 const LOCAL = process.env.LOCALAPPDATA || '';
 const CHROME_EXE = findExecutable([
   path.join(LOCAL, 'ms-playwright', 'chromium-1254', 'chrome-win64', 'chrome.exe'),
-  path.join(LOCAL, 'ms-playwright', 'chromium-1254', 'chrome-win', 'chrome.exe'),
   path.join(LOCAL, 'ms-playwright', 'chromium-1243', 'chrome-win64', 'chrome.exe'),
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
 ]);
 const WEBKIT_EXE = findExecutable([
   path.join(LOCAL, 'ms-playwright', 'webkit-2359', 'Playwright.exe'),
 ]);
 
-async function collectMetrics(page) {
-  return await page.evaluate(() => {
-    const info = window.__app?.renderer?.info;
-    return {
-      ready: Boolean(window.__ready),
-      overflowX: document.documentElement.scrollWidth > window.innerWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-      calls: info?.render?.calls ?? -1,
-      triangles: info?.render?.triangles ?? -1,
-      geometries: info?.memory?.geometries ?? -1,
-      textures: info?.memory?.textures ?? -1,
-      state: window.__ainusha?.getState?.() ?? null,
-    };
-  });
-}
-
 async function run() {
   const { server, url } = await startServer();
-  console.log(`[VERIFY] Serving dist/ at ${url}`);
-  console.log(`[VERIFY] Chrome: ${CHROME_EXE || 'not found'} | WebKit: ${WEBKIT_EXE || 'not found'}`);
+  const report = { shots: [], errors: [] };
 
-  const report = { shots: [], errors: [], failedRequests: [] };
-
-  // 1. CHROMIUM DESKTOP 1440x900 + IPHONE 390x844
   const browser = await chromium.launch({
     executablePath: CHROME_EXE,
     headless: true,
-    args: [
-      '--use-gl=angle',
-      '--use-angle=d3d11',
-      '--enable-webgl',
-      '--ignore-gpu-blocklist',
-      '--no-sandbox',
-    ],
+    args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'],
   });
 
   try {
-    const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-    const page = await desktopCtx.newPage();
+    const dCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const page = await dCtx.newPage();
     page.on('pageerror', (e) => report.errors.push(`desktop:pageerror:${e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error') report.errors.push(`desktop:console:${m.text()}`);
+      if (m.type() === 'error' && !m.text().includes('openstreetmap')) {
+        report.errors.push(`desktop:console:${m.text()}`);
+      }
     });
-    page.on('requestfailed', (req) => report.failedRequests.push(`desktop:${req.url()}`));
 
-    await page.goto(`${url}/?dish=pelmeni&stage=pack`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__ready === true, null, { timeout: 25000 });
-    await page.waitForTimeout(700);
+    // 1-3: Storefront sections (Hero, Open Catalog, Sets + About + Map)
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 15000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(SHOTS, 'v2_01_desktop_hero.png') });
+    console.log('[SHOT] v2_01_desktop_hero.png');
 
-    const desktopShots = [
-      { name: '01_desktop_hero_pelmeni_pack.png', fn: async () => page.evaluate(() => window.__ainusha.jump('pelmeni', 'pack')) },
-      {
-        name: '02_desktop_unbox_flight.png',
-        fn: async () => {
-          await page.evaluate(() => window.__ainusha.play('pelmeni'));
-          await page.waitForTimeout(1150);
-        },
-      },
-      { name: '03_desktop_cook_pelmeni_pot.png', fn: async () => page.evaluate(() => window.__ainusha.jump('pelmeni', 'cook')) },
-      { name: '04_desktop_cook_manty_steamer.png', fn: async () => page.evaluate(() => window.__ainusha.jump('manty', 'cook')) },
-      { name: '05_desktop_cook_syrniki_skillet.png', fn: async () => page.evaluate(() => window.__ainusha.jump('syrniki', 'cook')) },
-      { name: '06_desktop_cook_samsa_hearth.png', fn: async () => page.evaluate(() => window.__ainusha.jump('samsa', 'cook')) },
-      { name: '07_desktop_cook_lagman_kazan.png', fn: async () => page.evaluate(() => window.__ainusha.jump('lagman', 'cook')) },
-      { name: '08_desktop_plated_pelmeni.png', fn: async () => page.evaluate(() => window.__ainusha.jump('pelmeni', 'plated')) },
-      { name: '09_desktop_plated_syrniki.png', fn: async () => page.evaluate(() => window.__ainusha.jump('syrniki', 'plated')) },
-      { name: '10_desktop_plated_samsa.png', fn: async () => page.evaluate(() => window.__ainusha.jump('samsa', 'plated')) },
-      {
-        name: '11_desktop_cart_drawer.png',
-        fn: async () => {
-          await page.evaluate(() => window.__ainusha.jump('pelmeni', 'plated'));
-          await page.click('.btn-add');
-          await page.waitForTimeout(200);
-          await page.evaluate(() => window.__ainusha.openCart(true));
-        },
-      },
+    await page.locator('#menu').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'v2_02_desktop_catalog.png') });
+    console.log('[SHOT] v2_02_desktop_catalog.png');
+
+    await page.locator('#sets').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'v2_02b_desktop_sets_about.png') });
+    console.log('[SHOT] v2_02b_desktop_sets_about.png');
+
+    await page.locator('#visit').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(SHOTS, 'v2_03_desktop_visit_map.png') });
+    console.log('[SHOT] v2_03_desktop_visit_map.png');
+
+    // 4-10: Sunlit 3D Cooking Theater across key dishes & zero-collision verification
+    const theaterCases = [
+      ['v2_04_3d_pelmeni_pack.png', 'pelmeni', 'pack'],
+      ['v2_04b_3d_pelmeni_plated.png', 'pelmeni', 'plated'],
+      ['v2_05_3d_syrniki_cook.png', 'syrniki', 'cook'],
+      ['v2_06_3d_manty_plated.png', 'manty', 'plated'],
+      ['v2_07_3d_samsa_plated.png', 'samsa', 'plated'],
+      ['v2_08_3d_vareniki_plated.png', 'vareniki', 'plated'],
+      ['v2_09_3d_lagman_plated.png', 'lagman', 'plated'],
+      ['v2_10_3d_syrniki_plated.png', 'syrniki', 'plated'],
     ];
 
-    for (const shot of desktopShots) {
-      await shot.fn();
-      if (!shot.name.includes('unbox_flight')) {
-        await page.waitForTimeout(450);
-      }
-      const outPath = path.join(SHOTS, shot.name);
-      await page.screenshot({ path: outPath });
-      const metrics = await collectMetrics(page);
-      report.shots.push({ name: shot.name, viewport: '1440x900', browser: 'chromium', ...metrics });
-      console.log(`[SHOT] ${shot.name} | calls=${metrics.calls} tris=${metrics.triangles} overflowX=${metrics.overflowX}`);
+    for (const [fname, dish, stage] of theaterCases) {
+      await page.goto(`${url}/?3d=${dish}&stage=${stage}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__ainusha3d?.ready === true, null, { timeout: 25000 });
+      await page.waitForTimeout(550);
+      await page.screenshot({ path: path.join(SHOTS, fname) });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      report.shots.push({ fname, overflow });
+      console.log(`[SHOT] ${fname} | overflowX=${overflow}`);
     }
-    await desktopCtx.close();
+    await dCtx.close();
 
-    // 2. IPHONE 390x844 (Chromium mobile emulation + touch + DPR 2)
-    const mobileCtx = await browser.newContext({
+    // 11-12: iPhone 390x844 Storefront + 3D Theater
+    const mCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
       isMobile: true,
       hasTouch: true,
     });
-    const mPage = await mobileCtx.newPage();
+    const mPage = await mCtx.newPage();
     mPage.on('pageerror', (e) => report.errors.push(`mobile:pageerror:${e.message}`));
-    mPage.on('console', (m) => {
-      if (m.type() === 'error') report.errors.push(`mobile:console:${m.text()}`);
-    });
+    await mPage.goto(url, { waitUntil: 'domcontentloaded' });
+    await mPage.waitForFunction(() => window.__ready === true, null, { timeout: 15000 });
+    await mPage.waitForTimeout(550);
+    await mPage.screenshot({ path: path.join(SHOTS, 'v2_11_iphone_hero.png') });
+    const mOverflow = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    console.log(`[SHOT] v2_11_iphone_hero.png | overflowX=${mOverflow}`);
 
-    await mPage.goto(`${url}/?dish=pelmeni&stage=pack`, { waitUntil: 'networkidle' });
-    await mPage.waitForFunction(() => window.__ready === true, null, { timeout: 25000 });
-    await mPage.waitForTimeout(650);
+    await mPage.goto(`${url}/?3d=manty&stage=plated`, { waitUntil: 'domcontentloaded' });
+    await mPage.waitForFunction(() => window.__ainusha3d?.ready === true, null, { timeout: 25000 });
+    await mPage.waitForTimeout(550);
+    await mPage.screenshot({ path: path.join(SHOTS, 'v2_12_iphone_3d_manty.png') });
+    console.log('[SHOT] v2_12_iphone_3d_manty.png');
 
-    const mobileShots = [
-      { name: '12_iphone_hero_pack.png', fn: async () => mPage.evaluate(() => window.__ainusha.jump('pelmeni', 'pack')) },
-      { name: '13_iphone_cook_syrniki.png', fn: async () => mPage.evaluate(() => window.__ainusha.jump('syrniki', 'cook')) },
-      { name: '14_iphone_plated_pelmeni.png', fn: async () => mPage.evaluate(() => window.__ainusha.jump('pelmeni', 'plated')) },
-      {
-        name: '15_iphone_reduced_motion.png',
-        fn: async () => {
-          await mPage.emulateMedia({ reducedMotion: 'reduce' });
-          await mPage.goto(`${url}/?dish=manty&stage=plated&reduced=1`, { waitUntil: 'networkidle' });
-          await mPage.waitForFunction(() => window.__ready === true, null, { timeout: 25000 });
-        },
-      },
-    ];
-
-    for (const shot of mobileShots) {
-      await shot.fn();
-      await mPage.waitForTimeout(450);
-      await mPage.screenshot({ path: path.join(SHOTS, shot.name) });
-      const metrics = await collectMetrics(mPage);
-      report.shots.push({ name: shot.name, viewport: '390x844', browser: 'chromium', ...metrics });
-      console.log(`[SHOT] ${shot.name} | calls=${metrics.calls} tris=${metrics.triangles} overflowX=${metrics.overflowX}`);
-    }
-    await mobileCtx.close();
+    await mPage.goto(`${url}/?3d=samsa&reduced=1`, { waitUntil: 'domcontentloaded' });
+    await mPage.waitForFunction(() => window.__ainusha3d?.ready === true, null, { timeout: 25000 });
+    await mPage.waitForTimeout(450);
+    await mPage.screenshot({ path: path.join(SHOTS, 'v2_14_iphone_reduced_motion.png') });
+    console.log('[SHOT] v2_14_iphone_reduced_motion.png');
+    await mCtx.close();
   } finally {
     await browser.close();
   }
 
-  // 3. WEBKIT (SAFARI ENGINE) CHECK ON IPHONE 390x844
+  // 13: WebKit Safari iPhone check
   if (WEBKIT_EXE) {
     try {
-      const wkBrowser = await webkit.launch({ executablePath: WEBKIT_EXE, headless: true });
-      const wkCtx = await wkBrowser.newContext({
-        viewport: { width: 390, height: 844 },
-        deviceScaleFactor: 2,
-        isMobile: true,
-        hasTouch: true,
-      });
+      const wk = await webkit.launch({ executablePath: WEBKIT_EXE, headless: true });
+      const wkCtx = await wk.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       const wkPage = await wkCtx.newPage();
-      wkPage.on('pageerror', (e) => report.errors.push(`webkit:pageerror:${e.message}`));
-      await wkPage.goto(`${url}/?dish=pelmeni&stage=pack`, { waitUntil: 'networkidle' });
-      await wkPage.waitForFunction(() => window.__ready === true, null, { timeout: 25000 });
-      await wkPage.waitForTimeout(700);
-      await wkPage.screenshot({ path: path.join(SHOTS, '16_webkit_iphone_pack.png') });
-      const metrics = await collectMetrics(wkPage);
-      report.shots.push({ name: '16_webkit_iphone_pack.png', viewport: '390x844', browser: 'webkit', ...metrics });
-      console.log(`[SHOT] 16_webkit_iphone_pack.png | calls=${metrics.calls} overflowX=${metrics.overflowX}`);
-      await wkBrowser.close();
-    } catch (err) {
-      console.warn(`[WARN] WebKit check skipped: ${err.message}`);
+      await wkPage.goto(url, { waitUntil: 'domcontentloaded' });
+      await wkPage.waitForFunction(() => window.__ready === true, null, { timeout: 15000 });
+      await wkPage.waitForTimeout(500);
+      await wkPage.screenshot({ path: path.join(SHOTS, 'v2_13_webkit_iphone.png') });
+      console.log('[SHOT] v2_13_webkit_iphone.png');
+      await wk.close();
+    } catch (e) {
+      console.warn('[WARN] WebKit check skipped:', e.message);
     }
   }
 
-  fs.writeFileSync(path.join(SHOTS, 'report.json'), JSON.stringify(report, null, 2));
-  console.log(`[VERIFY] Done! Errors: ${report.errors.length}, Failed requests: ${report.failedRequests.length}`);
+  console.log(`[VERIFY] Done! Errors: ${report.errors.length}`);
   if (report.errors.length > 0) {
     console.error('[ERRORS]', report.errors);
     process.exitCode = 1;

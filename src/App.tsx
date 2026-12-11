@@ -1,275 +1,457 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { addCartItem, computeCartSummary, updateCartQty, type CartItem } from './data/cart';
-import { getDishById, type DishId, type DishProduct, type ExtraProduct, type StageKey } from './data/products';
-import { AinushaStage } from './scene/AinushaStage';
-import { CookingDirector } from './scene/CookingDirector';
-import type { PlacedCallout } from './scene/leaderLayout';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Play,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
+import {
+  buildWhatsAppInquiryUrl,
+  COMBO_SETS,
+  DISHES,
+  formatTenge,
+  getDishById,
+  SHOP_INFO,
+  type DishProduct,
+  type ProductCategory,
+} from './data/products';
 import { parseUrlState } from './scene/urlState';
-import { BottomDock } from './ui/BottomDock';
-import { CartDrawer } from './ui/CartDrawer';
-import { CatalogDrawer } from './ui/CatalogDrawer';
-import { LeaderOverlay } from './ui/LeaderOverlay';
-import { TopBar } from './ui/TopBar';
+import { AinushaLogo } from './ui/AinushaLogo';
+import { CookingTheater } from './ui/CookingTheater';
+import { UralskShopMap } from './ui/UralskShopMap';
 
 declare global {
   interface Window {
     __ready?: boolean;
-    __app?: {
-      renderer: AinushaStage['renderer'];
-      scene: AinushaStage['scene'];
-      camera: AinushaStage['camera'];
-    };
-    __ainusha?: {
-      jump: (dishId: DishId, stage: StageKey) => void;
-      play: (dishId: DishId) => void;
-      openCart: (open: boolean) => void;
-      openCatalog: (open: boolean) => void;
-      getState: () => { dish: DishId; stage: StageKey; ready: boolean; callouts: number };
-    };
   }
 }
 
 export const App: React.FC = () => {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const stageRef = useRef<AinushaStage | null>(null);
-  const directorRef = useRef<CookingDirector | null>(null);
-
   const initialUrl = useRef(parseUrlState(window.location.search));
-  const [ready, setReady] = useState(false);
-  const [activeDish, setActiveDish] = useState<DishProduct>(() => getDishById(initialUrl.current.dish));
-  const [activeStage, setActiveStage] = useState<StageKey>(initialUrl.current.stage);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(() =>
-    initialUrl.current.stage === 'pack' ? 0 : initialUrl.current.stage === 'cook' ? 0.55 : 1,
+  const [filter, setFilter] = useState<'all' | ProductCategory>('all');
+  const [active3dDish, setActive3dDish] = useState<DishProduct | null>(() =>
+    initialUrl.current.open3dDish ? getDishById(initialUrl.current.open3dDish) : null,
   );
-  const [phaseText, setPhaseText] = useState('Упаковка Ainusha');
-  const [callouts, setCallouts] = useState<PlacedCallout[]>([]);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
+  const [initial3dStage, setInitial3dStage] = useState(initialUrl.current.stage);
+  const [reducedMotion, setReducedMotion] = useState(() => {
+    if (initialUrl.current.reducedMotionOverride !== null) return initialUrl.current.reducedMotionOverride;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
 
-  const [catalogOpen, setCatalogOpen] = useState(initialUrl.current.openCatalog);
-  const [cartOpen, setCartOpen] = useState(initialUrl.current.openCart);
-  const [cartItems, setCartItems] = useState<CartItem[]>(() =>
-    initialUrl.current.openCart
-      ? [
-          { id: 'pelmeni', name: 'Пельмени домашние', weight: '500 г', price: 2200, qty: 2 },
-          { id: 'syrniki', name: 'Сырники творожные', weight: '12 шт · 600 г', price: 1700, qty: 1 },
-        ]
-      : [],
-  );
-  const [justAdded, setJustAdded] = useState(false);
-  const liveStateRef = useRef({ dish: activeDish.id as DishId, stage: activeStage, callouts: 0 });
-  liveStateRef.current = { dish: activeDish.id, stage: activeStage, callouts: callouts.length };
-
-  // Track viewport mobile breakpoint
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.__ready = true;
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mq || initialUrl.current.reducedMotionOverride !== null) return;
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Boot Three.js continuous stage + Blender GLBs + GSAP CookingDirector
+  // Lock background scroll while 3D cooking theater is open
   useEffect(() => {
-    const container = hostRef.current;
-    if (!container) return;
-
-    let cancelled = false;
-    const url = initialUrl.current;
-    const mediaReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const reduced = url.reducedMotionOverride ?? mediaReduced.matches;
-
-    const stage = new AinushaStage(container, (placed) => {
-      if (!cancelled) setCallouts(placed);
-    });
-    stageRef.current = stage;
-
-    const director = new CookingDirector(stage, {
-      onStageChange: (st) => {
-        if (!cancelled) setActiveStage(st);
-      },
-      onProgress: (p, text) => {
-        if (!cancelled) {
-          setProgress(p);
-          setPhaseText(text);
-        }
-      },
-      onComplete: () => {
-        if (!cancelled) setIsPlaying(false);
-      },
-    });
-    director.reducedMotion = reduced;
-    directorRef.current = director;
-
-    const onReducedChange = (e: MediaQueryListEvent) => {
-      if (url.reducedMotionOverride === null) {
-        director.reducedMotion = e.matches;
-      }
-    };
-    mediaReduced.addEventListener('change', onReducedChange);
-
-    stage
-      .loadAssets()
-      .then(() => {
-        if (cancelled) return;
-        const dish = getDishById(url.dish);
-        if (url.autoPlay && !reduced) {
-          setIsPlaying(true);
-          director.playFullCookingFilm(dish);
-        } else {
-          director.jumpToStage(dish, url.stage);
-        }
-        stage.start();
-        setReady(true);
-        window.__ready = true;
-        window.__app = {
-          renderer: stage.renderer,
-          scene: stage.scene,
-          camera: stage.camera,
-        };
-        window.__ainusha = {
-          jump: (dishId, st) => {
-            const d = getDishById(dishId);
-            setActiveDish(d);
-            setIsPlaying(false);
-            director.jumpToStage(d, st);
-          },
-          play: (dishId) => {
-            const d = getDishById(dishId);
-            setActiveDish(d);
-            setIsPlaying(true);
-            director.playFullCookingFilm(d);
-          },
-          openCart: (o) => setCartOpen(o),
-          openCatalog: (o) => setCatalogOpen(o),
-          getState: () => ({
-            dish: liveStateRef.current.dish,
-            stage: liveStateRef.current.stage,
-            ready: true,
-            callouts: liveStateRef.current.callouts,
-          }),
-        };
-      })
-      .catch((err) => {
-        console.error('Ainusha 3D boot error:', err);
-      });
-
+    document.body.style.overflow = active3dDish ? 'hidden' : '';
     return () => {
-      cancelled = true;
-      mediaReduced.removeEventListener('change', onReducedChange);
-      director.dispose();
-      stage.dispose();
-      stageRef.current = null;
-      directorRef.current = null;
+      document.body.style.overflow = '';
     };
-  }, []);
+  }, [active3dDish]);
 
-  // Clicking any dish plays its full 3D unboxing -> cooking -> table plating film!
-  const handleSelectDish = useCallback((dish: DishProduct) => {
-    setActiveDish(dish);
-    const director = directorRef.current;
-    if (!director) return;
-    setIsPlaying(!director.reducedMotion);
-    director.playFullCookingFilm(dish);
-  }, []);
-
-  const handleSelectStage = useCallback(
-    (stageKey: StageKey) => {
-      const director = directorRef.current;
-      if (!director) return;
-      if (stageKey === 'cook' && !director.reducedMotion) {
-        setIsPlaying(true);
-        director.playFullCookingFilm(activeDish);
-      } else {
-        setIsPlaying(false);
-        director.focusStage(activeDish, stageKey);
-      }
-    },
-    [activeDish],
+  const visibleDishes = useMemo(
+    () => (filter === 'all' ? DISHES : DISHES.filter((d) => d.category === filter)),
+    [filter],
   );
 
-  const handlePlayCooking = useCallback(() => {
-    const director = directorRef.current;
-    if (!director) return;
-    setIsPlaying(!director.reducedMotion);
-    director.playFullCookingFilm(activeDish);
-  }, [activeDish]);
+  const openDishIn3D = (dish: DishProduct) => {
+    setInitial3dStage(null); // Always auto-play the full animation from opening to table!
+    setActive3dDish(dish);
+  };
 
-  const handleResetHero = useCallback(() => {
-    const director = directorRef.current;
-    if (!director) return;
-    setIsPlaying(false);
-    director.focusStage(activeDish, 'pack');
-  }, [activeDish]);
-
-  const handleAddDish = useCallback((dish: DishProduct) => {
-    setCartItems((prev) =>
-      addCartItem(prev, { id: dish.id, name: dish.name, weight: dish.weight, price: dish.price }, 1),
-    );
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
-  }, []);
-
-  const handleAddExtra = useCallback((extra: ExtraProduct) => {
-    setCartItems((prev) =>
-      addCartItem(prev, { id: extra.id, name: extra.name, weight: extra.weight, price: extra.price }, 1),
-    );
-  }, []);
-
-  const handleUpdateQty = useCallback((id: string, nextQty: number) => {
-    setCartItems((prev) => updateCartQty(prev, id, nextQty));
-  }, []);
-
-  const summary = computeCartSummary(cartItems);
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
 
   return (
-    <main className="app-shell">
-      <div ref={hostRef} className="stage-canvas-host" />
-      <div className="cinema-vignette" />
+    <div className="site-page">
+      <a className="skip-link" href="#menu">
+        Перейти к меню
+      </a>
 
-      <div className={`loader-curtain ${ready ? 'is-ready' : ''}`} aria-hidden={ready}>
-        <div className="loader-wordmark">AINUSHA</div>
-        <div className="loader-rule" />
-        <div className="loader-caption">Загружаем 3D-кухню · Уральск</div>
-      </div>
+      {/* ============================================================
+          CLEAN SUNLIT HEADER (NO CLUTTER, NO CART)
+          ============================================================ */}
+      <header className="site-header">
+        <div className="wrap header-inner">
+          <a href="#top" className="header-brand" aria-label="Айнуша — главная">
+            <AinushaLogo compact />
+          </a>
 
-      <TopBar
-        cartCount={summary.count}
-        cartSubtotal={summary.subtotal}
-        onOpenCatalog={() => setCatalogOpen(true)}
-        onOpenCart={() => setCartOpen(true)}
-        onResetHero={handleResetHero}
-      />
+          <nav className="header-nav" aria-label="Навигация">
+            <a href="#menu">Меню</a>
+            <a href="#sets">Сеты</a>
+            <a href="#about">О цехе</a>
+            <a href="#visit">На карте</a>
+          </nav>
 
-      {!catalogOpen && !cartOpen && <LeaderOverlay callouts={callouts} isMobile={isMobile} />}
+          <a href={`tel:+${SHOP_INFO.phones.orders.raw}`} className="btn-call">
+            <Phone size={15} strokeWidth={2.2} />
+            <span>{SHOP_INFO.phones.orders.display}</span>
+          </a>
+        </div>
+      </header>
 
-      <BottomDock
-        activeDish={activeDish}
-        activeStage={activeStage}
-        isPlaying={isPlaying}
-        progress={progress}
-        phaseText={phaseText}
-        justAdded={justAdded}
-        onSelectDish={handleSelectDish}
-        onSelectStage={handleSelectStage}
-        onPlayCooking={handlePlayCooking}
-        onAddToCart={handleAddDish}
-      />
+      <main id="top">
+        {/* ============================================================
+            SECTION 1 — THE HOOK HERO (WARM, BRIGHT, INSTANTLY HUNGRY!)
+            ============================================================ */}
+        <section className="hero-section">
+          <div className="wrap hero-grid">
+            <div className="hero-copy">
+              <div className="halal-chip">
+                <Award size={15} strokeWidth={2.1} />
+                <span>{SHOP_INFO.halalBadge} · {SHOP_INFO.city}</span>
+              </div>
 
-      <CatalogDrawer
-        open={catalogOpen}
-        activeDishId={activeDish.id}
-        onClose={() => setCatalogOpen(false)}
-        onWatchDish={handleSelectDish}
-        onAddDish={handleAddDish}
-        onAddExtra={handleAddExtra}
-      />
+              <h1 className="hero-title">
+                Домашние полуфабрикаты <span className="brand-red">Айнуша</span> — горячий дастархан за 7 минут
+              </h1>
 
-      <CartDrawer
-        open={cartOpen}
-        items={cartItems}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={handleUpdateQty}
-        onOpenCatalog={() => setCatalogOpen(true)}
-      />
-    </main>
+              <p className="hero-lead">
+                45+ видов сочных пельменей, мантов, сырников, самсы и свежего теста ручной лепки без добавок.
+                Нажмите на любое блюдо ниже — и посмотрите, как оно готовится от пачки до стола.
+              </p>
+
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={() => scrollToSection('menu')}>
+                  Смотреть меню в 3D
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => scrollToSection('visit')}>
+                  <MapPin size={17} />
+                  <span>Найти магазин на карте</span>
+                </button>
+              </div>
+
+              <dl className="hero-proof">
+                <div>
+                  <dt>{SHOP_INFO.productsCount}</dt>
+                  <dd>полуфабрикатов и теста</dd>
+                </div>
+                <div>
+                  <dt>{SHOP_INFO.followers}</dt>
+                  <dd>подписчиков в Instagram</dd>
+                </div>
+                <div>
+                  <dt>Kaspi Red</dt>
+                  <dd>и бесплатная доставка от 15 000 ₸</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="hero-visual">
+              <img
+                src="/images/hero-feast.jpg"
+                alt="Горячие домашние пельмени, манты, сырники и слоёная самса Айнуша на солнечном столе"
+                width={1200}
+                height={900}
+                fetchPriority="high"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================
+            SECTION 2 — OPEN CATALOG RIGHT ON THE FIRST PAGE!
+            Click ANY item -> automatic sunlit 3D cooking animation!
+            ============================================================ */}
+        <section id="menu" className="catalog-section">
+          <div className="wrap">
+            <div className="section-head">
+              <div>
+                <h2>Выбирайте любимое блюдо</h2>
+                <p className="section-lead">
+                  Нажмите на любую позицию — упаковка сама откроется, блюдо приготовится и подастся на стол в 3D.
+                </p>
+              </div>
+
+              <div className="filter-tabs" role="tablist" aria-label="Категории продукции">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === 'all'}
+                  className={`filter-tab ${filter === 'all' ? 'is-active' : ''}`}
+                  onClick={() => setFilter('all')}
+                >
+                  Все ({DISHES.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === 'semifinished'}
+                  className={`filter-tab ${filter === 'semifinished' ? 'is-active' : ''}`}
+                  onClick={() => setFilter('semifinished')}
+                >
+                  Полуфабрикаты (6)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === 'dough'}
+                  className={`filter-tab ${filter === 'dough' ? 'is-active' : ''}`}
+                  onClick={() => setFilter('dough')}
+                >
+                  Домашнее тесто (4)
+                </button>
+              </div>
+            </div>
+
+            <div className="catalog-grid">
+              {visibleDishes.map((dish) => (
+                <article
+                  key={dish.id}
+                  className="dish-card"
+                  onClick={() => openDishIn3D(dish)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openDishIn3D(dish);
+                    }
+                  }}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${dish.name}, ${formatTenge(dish.price)} — посмотреть 3D-приготовление`}
+                >
+                  <div className="dish-photo-frame">
+                    <img
+                      src={dish.image}
+                      alt={`${dish.name} Айнуша с упаковкой`}
+                      loading="lazy"
+                      width={800}
+                      height={600}
+                    />
+                    <span className="dish-3d-badge">
+                      <Play size={12} fill="currentColor" />
+                      <span>3D готовка</span>
+                    </span>
+                  </div>
+
+                  <div className="dish-card-body">
+                    <div className="dish-card-top">
+                      <h3>{dish.name}</h3>
+                      <strong className="dish-price">{formatTenge(dish.price)}</strong>
+                    </div>
+                    <p className="dish-specs">
+                      {dish.weight} · {dish.piecesNote} · {dish.cookMethodLabel}
+                    </p>
+                    <p className="dish-desc">{dish.tagline}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================
+            SECTION 3 — REAL COMBO SETS & LOYALTY PROMO FROM @AINUSHAA.KZ
+            ============================================================ */}
+        <section id="sets" className="sets-section">
+          <div className="wrap">
+            <div className="section-head">
+              <div>
+                <h2>Выгодные сеты для всей семьи</h2>
+                <p className="section-lead">
+                  Готовые наборы из нашего Instagram {SHOP_INFO.handle} — можно забрать в магазине или заказать с бесплатной доставкой.
+                </p>
+              </div>
+              <div className="loyalty-banner">
+                <Sparkles size={17} />
+                <span>{SHOP_INFO.loyaltyNote}</span>
+              </div>
+            </div>
+
+            <div className="sets-grid">
+              {COMBO_SETS.map((set) => (
+                <div key={set.id} className="set-card">
+                  <div className="set-top">
+                    <span className="set-tag">{set.tag}</span>
+                    <strong className="set-price">{formatTenge(set.price)}</strong>
+                  </div>
+                  <h3>{set.name}</h3>
+                  <p>{set.itemsSummary}</p>
+                  <a
+                    href={`${SHOP_INFO.links.whatsapp}?text=${encodeURIComponent(`Здравствуйте, Айнуша! Подскажите по набору ${set.name} (${formatTenge(set.price)}).`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="set-link"
+                  >
+                    <span>Уточнить наличие в WhatsApp</span>
+                    <ExternalLink size={14} />
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================
+            SECTION 4 — ABOUT THE SELLER & FAMILY WORKSHOP
+            ============================================================ */}
+        <section id="about" className="about-section">
+          <div className="wrap about-grid">
+            <div className="about-story">
+              <h2>Семейный цех «Айнуша» в Уральске</h2>
+              <p className="about-lead">
+                Основатели — <strong>{SHOP_INFO.founders}</strong> ({SHOP_INFO.legalSeller}). Начав с 5 домашних
+                рецептов, мы вырастили чистое современное производство более чем на 45 видов полуфабрикатов и теста,
+                которому доверяют десятки тысяч семей в Уральске.
+              </p>
+
+              <ul className="about-pillars">
+                <li>
+                  <Award size={18} />
+                  <span>
+                    <strong>Официальный сертификат QMDB Halal</strong> — строгий контроль каждого килограмма мяса и сырья.
+                  </span>
+                </li>
+                <li>
+                  <Truck size={18} />
+                  <span>
+                    <strong>{SHOP_INFO.freeDeliveryNote}</strong> — доставляем замороженными прямо к вашему порогу.
+                  </span>
+                </li>
+                <li>
+                  <CreditCard size={18} />
+                  <span>
+                    <strong>{SHOP_INFO.paymentNote}</strong> — удобно покупать сеты и запасы на всю неделю.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="about-directions">
+              <div className="direction-box">
+                <h3>Мастер-классы по лепке и бизнесу</h3>
+                <p>Обучаем технологии производства полуфабрикатов и открытию собственного цеха с нуля.</p>
+                <a href={`tel:+${SHOP_INFO.phones.masterclass.raw}`} className="direction-phone">
+                  <Phone size={15} />
+                  <span>{SHOP_INFO.phones.masterclass.display}</span>
+                </a>
+              </div>
+
+              <div className="direction-box">
+                <h3>Франшиза «Айнуша» по Казахстану</h3>
+                <p>Готовая бизнес-модель, рецептуры, обучение команды и 21 бонус для партнёра в вашем городе.</p>
+                <a href={`tel:+${SHOP_INFO.phones.franchise.raw}`} className="direction-phone">
+                  <Phone size={15} />
+                  <span>{SHOP_INFO.phones.franchise.display}</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================
+            SECTION 5 — FIND OUR SHOP (ADDRESS, PHONE, MAP PIN!)
+            ============================================================ */}
+        <section id="visit" className="visit-section">
+          <div className="wrap">
+            <div className="visit-grid">
+              <div className="visit-card">
+                <h2>Приходите в магазин «Айнуша»</h2>
+                <p className="visit-sub">
+                  Свежая заморозка всегда в наличии в нашем фирменном магазине при цехе в Уральске.
+                </p>
+
+                <dl className="contact-list">
+                  <div className="contact-item">
+                    <dt>
+                      <MapPin size={17} />
+                      <span>Адрес магазина</span>
+                    </dt>
+                    <dd>{SHOP_INFO.address}</dd>
+                  </div>
+
+                  <div className="contact-item">
+                    <dt>
+                      <Phone size={17} />
+                      <span>Телефон и WhatsApp</span>
+                    </dt>
+                    <dd>
+                      <a href={`tel:+${SHOP_INFO.phones.orders.raw}`} className="contact-phone-link">
+                        {SHOP_INFO.phones.orders.display}
+                      </a>
+                    </dd>
+                  </div>
+
+                  <div className="contact-item">
+                    <dt>
+                      <Clock size={17} />
+                      <span>Режим работы</span>
+                    </dt>
+                    <dd>{SHOP_INFO.hours}</dd>
+                  </div>
+
+                  <div className="contact-item">
+                    <dt>
+                      <Instagram size={17} />
+                      <span>Официальный Instagram</span>
+                    </dt>
+                    <dd>
+                      <a href={SHOP_INFO.links.instagram} target="_blank" rel="noreferrer" className="contact-ig-link">
+                        {SHOP_INFO.handle} ({SHOP_INFO.followers} подписчиков)
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="visit-buttons">
+                  <a href={SHOP_INFO.links.twoGis} target="_blank" rel="noreferrer" className="btn-primary">
+                    <MapPin size={16} />
+                    <span>Открыть в 2ГИС</span>
+                  </a>
+                  <a href={SHOP_INFO.links.yandexMaps} target="_blank" rel="noreferrer" className="btn-secondary">
+                    <span>Яндекс Карты</span>
+                    <ExternalLink size={15} />
+                  </a>
+                  <a href={buildWhatsAppInquiryUrl()} target="_blank" rel="noreferrer" className="btn-whatsapp-solid">
+                    <MessageCircle size={16} />
+                    <span>Написать в WhatsApp</span>
+                  </a>
+                </div>
+              </div>
+
+              <UralskShopMap />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="wrap footer-inner">
+          <AinushaLogo compact />
+          <p>
+            {SHOP_INFO.legalSeller} · {SHOP_INFO.address} · {SHOP_INFO.halalBadge}
+          </p>
+          <a href={SHOP_INFO.links.instagram} target="_blank" rel="noreferrer" className="footer-ig">
+            <Instagram size={16} />
+            <span>{SHOP_INFO.handle}</span>
+          </a>
+        </div>
+      </footer>
+
+      {active3dDish && (
+        <CookingTheater
+          dish={active3dDish}
+          initialStage={initial3dStage}
+          reducedMotion={reducedMotion}
+          onClose={() => setActive3dDish(null)}
+          onFindShop={() => scrollToSection('visit')}
+        />
+      )}
+    </div>
   );
 };
