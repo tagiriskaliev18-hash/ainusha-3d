@@ -128,7 +128,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFFFFF',
     foodMeshName: 'Food_Pelmeni',
     plateMeshName: 'Plate_Bowl',
-    pieceCount: 7,
+    pieceCount: 14,
     garnishType: 'butter_dill',
     recipe: {
       servings: '3–4 порции',
@@ -207,7 +207,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFFFFF',
     foodMeshName: 'Food_Manty',
     plateMeshName: 'Plate_Flat',
-    pieceCount: 5,
+    pieceCount: 7,
     garnishType: 'herb_pepper',
     recipe: {
       servings: '2–3 порции',
@@ -285,7 +285,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFFFFF',
     foodMeshName: 'Food_Syrnik',
     plateMeshName: 'Plate_Flat',
-    pieceCount: 4,
+    pieceCount: 5,
     garnishType: 'berries_honey',
     recipe: {
       servings: '3–4 завтрака',
@@ -363,7 +363,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFFFFF',
     foodMeshName: 'Food_Varenik',
     plateMeshName: 'Plate_Bowl',
-    pieceCount: 6,
+    pieceCount: 11,
     garnishType: 'onion_butter',
     recipe: {
       servings: '3 порции',
@@ -441,7 +441,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFFFFF',
     foodMeshName: 'Food_Samsa',
     plateMeshName: 'Plate_Board',
-    pieceCount: 4,
+    pieceCount: 6,
     garnishType: 'sesame_steam',
     recipe: {
       servings: '6 крупных самс',
@@ -519,7 +519,7 @@ export const DISHES: DishProduct[] = [
     pouchWindowBgHex: '#FFF6DC',
     foodMeshName: 'Food_Lagman',
     plateMeshName: 'Plate_Bowl',
-    pieceCount: 26, // 16 individual noodles + 5 hand-diced beef cubes + 5 crisp bell pepper slices!
+    pieceCount: 34, // 22 individual noodles + 6 beef cubes + 6 bell pepper strips!
     garnishType: 'broth_herb',
     recipe: {
       servings: '4–5 больших порций',

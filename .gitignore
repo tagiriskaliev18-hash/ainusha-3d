@@ -3,5 +3,6 @@ dist/
 shots/
 blender/*.blend
 blender/*.blend1
+blender/meshy_raw/
 *.log
 .DS_Store

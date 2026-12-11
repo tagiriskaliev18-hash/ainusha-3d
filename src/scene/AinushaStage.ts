@@ -15,6 +15,7 @@ import {
 } from './textures';
 import {
   attachDualCookShader,
+  attachMeshyPhotoCookShader,
   BurstParticles,
   createBoilingWaterMesh,
   createGasFlameMesh,
@@ -22,6 +23,50 @@ import {
   SteamEmitter,
   type CookUniformHandle,
 } from './shaders';
+
+// Global in-memory GLB ArrayBuffer + Photo cache -> 10x faster modal launch!
+const glbBufferCache = new Map<string, Promise<ArrayBuffer>>();
+const globalPhotoCache = new Map<DishId, HTMLImageElement>();
+
+function fetchGlbBuffer(url: string): Promise<ArrayBuffer> {
+  let p = glbBufferCache.get(url);
+  if (!p) {
+    p = fetch(url).then((res) => {
+      if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+      return res.arrayBuffer();
+    });
+    glbBufferCache.set(url, p);
+  }
+  return p;
+}
+
+function preloadDishPhoto(dish: DishProduct): Promise<HTMLImageElement | undefined> {
+  const cached = globalPhotoCache.get(dish.id);
+  if (cached) return Promise.resolve(cached);
+  const base = import.meta.env.BASE_URL || './';
+  const src = dish.image.startsWith('/') ? `${base}${dish.image.slice(1)}` : dish.image;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      globalPhotoCache.set(dish.id, img);
+      resolve(img);
+    };
+    img.onerror = () => resolve(undefined);
+    img.src = src;
+  });
+}
+
+/**
+ * Prefetches the 4 core GLB buffers silently while the user browses the menu
+ * so opening "Готовить в 3D" is nearly instant!
+ */
+export function preloadAinusha3DAssets(): void {
+  const base = import.meta.env.BASE_URL || './';
+  for (const f of ['ainusha_pack.glb', 'ainusha_foods.glb', 'ainusha_cookware.glb', 'ainusha_tableware.glb']) {
+    void fetchGlbBuffer(`${base}models/${f}`).catch(() => {});
+  }
+}
 
 export const ZONE_X = {
   pack: -5.4,
@@ -400,32 +445,22 @@ export class AinushaStage {
     this.scene.add(pouchShadow);
   }
 
-  async loadAssets(): Promise<void> {
+  async loadAssets(initialDish: DishProduct = DISHES[0]): Promise<void> {
     const loader = new GLTFLoader();
     const base = import.meta.env.BASE_URL || './';
-    const [packGltf, foodsGltf, cookwareGltf, tablewareGltf] = await Promise.all([
-      loader.loadAsync(`${base}models/ainusha_pack.glb`),
-      loader.loadAsync(`${base}models/ainusha_foods.glb`),
-      loader.loadAsync(`${base}models/ainusha_cookware.glb`),
-      loader.loadAsync(`${base}models/ainusha_tableware.glb`),
-    ]);
+    const parseCached = async (file: string) => {
+      const buf = await fetchGlbBuffer(`${base}models/${file}`);
+      return loader.parseAsync(buf.slice(0), `${base}models/`);
+    };
 
-    // Preload all branded dish photos for full-bleed retail 3D pouch textures
-    await Promise.all(
-      DISHES.map(
-        (d) =>
-          new Promise<void>((resolve) => {
-            const img = new Image();
-            img.crossOrigin = 'anonymous';
-            img.onload = () => {
-              this.photoCache.set(d.id, img);
-              resolve();
-            };
-            img.onerror = () => resolve();
-            img.src = d.image.startsWith('/') ? `${base}${d.image.slice(1)}` : d.image;
-          }),
-      ),
-    );
+    const [packGltf, foodsGltf, cookwareGltf, tablewareGltf, activeImg] = await Promise.all([
+      parseCached('ainusha_pack.glb'),
+      parseCached('ainusha_foods.glb'),
+      parseCached('ainusha_cookware.glb'),
+      parseCached('ainusha_tableware.glb'),
+      preloadDishPhoto(initialDish),
+    ]);
+    if (activeImg) this.photoCache.set(initialDish.id, activeImg);
 
     const enableShadows = (root: THREE.Object3D) => {
       root.traverse((obj) => {
@@ -447,16 +482,11 @@ export class AinushaStage {
     const pouchTearRestPos = pouchTearStrip.position.clone();
     this.scene.add(pouchGroup);
 
-    // 2. Register sculpted food templates + prebuild dual raw/cooked & seared beef textures
+    // 2. Register sculpted & Meshy food templates (build textures lazily per active dish for instant startup!)
     foodsGltf.scene.children.forEach((child) => {
       enableShadows(child);
       this.foodTemplates.set(child.name, child);
     });
-    for (const d of DISHES) {
-      const texSet = createFoodCookTextures(d);
-      this.foodTexCache.set(d.id, texSet);
-      this.disposables.push(texSet.rawMap, texSet.cookedMap, texSet.bumpMap);
-    }
     this.beefTex = createSearedBeefTexture();
     this.disposables.push(this.beefTex.map, this.beefTex.bumpMap);
 
@@ -750,20 +780,31 @@ export class AinushaStage {
     };
 
     if (document.fonts && document.fonts.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 700))]);
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 250))]);
     }
-    this.rebuildAllLabels();
-    this.equipDish(DISHES[0]);
+    this.equipDish(initialDish);
   }
 
-  rebuildAllLabels() {
-    for (const dish of DISHES) {
-      const old = this.labelTextures.get(dish.id);
-      if (old) old.dispose();
-      this.labelTextures.set(dish.id, createAinushaPouchTexture(dish, this.photoCache.get(dish.id)));
+  private ensureDishAssets(dish: DishProduct) {
+    if (!this.foodTexCache.has(dish.id)) {
+      const texSet = createFoodCookTextures(dish);
+      this.foodTexCache.set(dish.id, texSet);
+      this.disposables.push(texSet.rawMap, texSet.cookedMap, texSet.bumpMap);
     }
-    if (this.rig) {
-      this.applyDishLabel(this.currentDish.id);
+    if (!this.labelTextures.has(dish.id)) {
+      const img = this.photoCache.get(dish.id) ?? globalPhotoCache.get(dish.id);
+      this.labelTextures.set(dish.id, createAinushaPouchTexture(dish, img));
+      if (!img) {
+        void preloadDishPhoto(dish).then((loaded) => {
+          if (loaded && !this.disposed) {
+            this.photoCache.set(dish.id, loaded);
+            const old = this.labelTextures.get(dish.id);
+            if (old) old.dispose();
+            this.labelTextures.set(dish.id, createAinushaPouchTexture(dish, loaded));
+            if (this.currentDish.id === dish.id) this.applyDishLabel(dish.id);
+          }
+        });
+      }
     }
   }
 
@@ -787,16 +828,33 @@ export class AinushaStage {
   }
 
   /**
-   * MATHEMATICALLY EXACT SURFACE-SNAPPED GARNISH PLACEMENT (ZERO CLIPPING / ZERO FLOATING!).
-   * Measures the exact world Box3 of every plated food piece and places individual botanical dill sprigs,
-   * crisp hollow scallion rings, 3-lobed cilantro leaves, caramelized onion ribbons, melting butter, and
-   * real-scale raspberries/blueberries strictly ON TOP (localTopY + 0.002)!
+   * RAYCASTED ZERO-FLOATING SURFACE-SNAPPED GARNISH PLACEMENT!
+   * Traces straight down onto the actual 3D food meshes & plate so NO butter, herb, berry or onion EVER floats!
    */
   placeSurfaceSnappedGarnishes(dish: DishProduct, foodPieces: THREE.Object3D[]) {
     this.clearDynamicGarnishes();
     const grp = this.rig.dynamicGarnishGroup;
     const tableX = ZONE_X.table;
     const tableY = this.rig.tableGroup.position.y;
+
+    this.scene.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    const activePlate = this.rig.plateBowl.visible
+      ? this.rig.plateBowl
+      : this.rig.plateFlat.visible
+        ? this.rig.plateFlat
+        : this.rig.plateBoard;
+    const hitTargets: THREE.Object3D[] = [...foodPieces, activePlate];
+
+    const raycastSurfaceY = (lx: number, lz: number, fallbackY: number): { y: number; hit: boolean } => {
+      ray.set(new THREE.Vector3(tableX + lx, 3.0, lz), down);
+      const hits = ray.intersectObjects(hitTargets, true);
+      if (hits.length > 0) {
+        return { y: hits[0].point.y - tableY, hit: true };
+      }
+      return { y: fallbackY, hit: false };
+    };
 
     const measurePiece = (piece: THREE.Object3D) => {
       piece.updateMatrixWorld(true);
@@ -808,18 +866,23 @@ export class AinushaStage {
       };
     };
 
-    const spawn = (
+    const spawnOnSurface = (
       tmplName: string,
       lx: number,
-      ly: number,
       lz: number,
+      sinkOffset = 0.003,
       ry = 0,
       scale = 1.0,
       rx = 0,
       rz = 0,
+      foodOnly = true,
     ) => {
       const tmpl = this.garnishTemplates.get(tmplName);
       if (!tmpl) return null;
+      ray.set(new THREE.Vector3(tableX + lx, 3.0, lz), down);
+      const hits = ray.intersectObjects(foodOnly ? foodPieces : hitTargets, true);
+      if (hits.length === 0) return null;
+      const ly = hits[0].point.y - tableY - sinkOffset;
       const clone = tmpl.clone(true);
       clone.position.set(lx, ly, lz);
       clone.rotation.set(rx, ry, rz);
@@ -829,71 +892,69 @@ export class AinushaStage {
     };
 
     if (dish.garnishType === 'butter_dill' && foodPieces.length > 0) {
-      // PELMENI: Melting golden butter pat right on top of the center hero pelmen + feathery dill sprigs!
       const hero = measurePiece(foodPieces[foodPieces.length - 1]);
-      spawn('Garnish_Butter', hero.cx, hero.topY - 0.005, hero.cz, 0.42, 1.05, 0.06, -0.05);
-      // Scatter delicate dill sprigs cleanly onto outer pelmeni tops (ZERO clipping!)
-      for (let i = 0; i < Math.min(5, foodPieces.length - 1); i++) {
+      spawnOnSurface('Garnish_Butter', hero.cx, hero.cz, 0.005, 0.42, 0.95, 0.05, -0.04, true);
+      for (let i = 0; i < Math.min(5, foodPieces.length - 1); i += 2) {
         const m = measurePiece(foodPieces[i]);
-        spawn('Garnish_DillSprig', m.cx * 0.94, m.topY + 0.002, m.cz * 0.94, i * 1.25 + 0.3, 1.15);
+        spawnOnSurface('Garnish_DillSprig', m.cx, m.cz, 0.003, i * 1.25, 1.05, 0, 0, true);
       }
-      spawn('Garnish_DillSprig', hero.cx + 0.08, hero.topY + 0.002, hero.cz - 0.06, 2.1, 1.05);
+      spawnOnSurface('Garnish_DillSprig', hero.cx + 0.05, hero.cz - 0.04, 0.002, 2.1, 1.0, 0, 0, true);
     } else if (dish.garnishType === 'herb_pepper' && dish.id === 'manty') {
-      // MANTY: Crisp green scallion rings + delicate feathery dill sprigs perched cleanly ON TOP of each mant!
       foodPieces.forEach((p, idx) => {
         const m = measurePiece(p);
-        spawn('Garnish_ScallionRing', m.cx + (idx % 2 === 0 ? 0.03 : -0.03), m.topY + 0.002, m.cz + 0.015, idx * 1.1, 1.05, 0.05, 0.04);
-        if (idx === 0 || idx === 2 || idx === 4) {
-          spawn('Garnish_DillSprig', m.cx - 0.03, m.topY + 0.003, m.cz - 0.02, idx * 1.4 + 0.5, 1.18);
+        spawnOnSurface('Garnish_ScallionRing', m.cx, m.cz, 0.003, idx * 1.1, 1.0, 0.04, 0.03, true);
+        if (idx % 2 === 0) {
+          spawnOnSurface('Garnish_DillSprig', m.cx + 0.02, m.cz - 0.02, 0.002, idx * 1.4, 1.08, 0, 0, true);
         }
       });
     } else if (dish.garnishType === 'berries_honey' && foodPieces.length > 0) {
-      // SYRNIKI: Lush chef's cluster of raspberries, blueberries & veined mint seated FIRMLY on hero top syrnik
-      // + 4 loose fresh berries resting directly on the stoneware plate floor (y=0.103) like v4_syrniki!
       const hero = measurePiece(foodPieces[foodPieces.length - 1]);
-      spawn('Garnish_Berries', hero.cx, hero.topY - 0.004, hero.cz, 0.18, 1.08);
-      spawn('Garnish_SingleRaspberry', -0.78, 0.105, 0.36, 0.4, 1.05);
-      spawn('Garnish_SingleBlueberry', -0.66, 0.105, 0.52, 0.0, 1.05);
-      spawn('Garnish_SingleRaspberry', 0.76, 0.105, 0.42, 1.8, 1.02);
-      spawn('Garnish_SingleBlueberry', 0.62, 0.105, -0.56, 0.0, 1.05);
+      spawnOnSurface('Garnish_Berries', hero.cx, hero.cz, 0.006, 0.18, 1.02, 0, 0, true);
+      for (const [bx, bz, isBlue] of [
+        [-0.82, 0.36, false],
+        [-0.70, 0.52, true],
+        [0.80, 0.42, false],
+        [0.68, -0.58, true],
+      ] as Array<[number, number, boolean]>) {
+        const res = raycastSurfaceY(bx, bz, 0.105);
+        if (res.hit) {
+          spawnOnSurface(isBlue ? 'Garnish_SingleBlueberry' : 'Garnish_SingleRaspberry', bx, bz, 0.002, bx * 2, 1.0, 0, 0, false);
+        }
+      }
     } else if (dish.garnishType === 'onion_butter' && foodPieces.length > 0) {
-      // VARENIKI: Organic golden caramelized onion ribbons clustered naturally over center vareniki + delicate dill!
       const centerPieces = foodPieces.slice(Math.max(0, foodPieces.length - 4));
       centerPieces.forEach((p, idx) => {
         const m = measurePiece(p);
-        spawn('Garnish_Onion', m.cx - 0.04, m.topY + 0.002, m.cz + 0.03, idx * 1.4 + 0.2, 1.12, 0.08, 0.05);
-        spawn('Garnish_Onion', m.cx + 0.05, m.topY + 0.005, m.cz - 0.03, idx * 1.4 + 2.3, 1.04, -0.05, 0.08);
-        if (idx % 2 === 0 || idx === centerPieces.length - 1) {
-          spawn('Garnish_DillSprig', m.cx + 0.02, m.topY + 0.008, m.cz + 0.01, idx * 1.7, 1.12);
+        spawnOnSurface('Garnish_Onion', m.cx, m.cz, 0.004, idx * 1.4 + 0.2, 1.05, 0.06, 0.04, true);
+        if (idx % 2 === 0) {
+          spawnOnSurface('Garnish_DillSprig', m.cx + 0.02, m.cz + 0.02, 0.002, idx * 1.7, 1.05, 0, 0, true);
         }
       });
-    } else if (dish.garnishType === 'broth_herb' && foodPieces.length >= 21) {
-      // LAGMAN: Fresh 3-lobed cilantro leaves + hollow green scallion rings scattered naturally across beef & noodles!
-      for (let i = 16; i < 21; i++) {
+    } else if (dish.garnishType === 'broth_herb' && foodPieces.length >= 28) {
+      for (let i = 22; i < 28; i++) {
         const m = measurePiece(foodPieces[i]);
-        if (i === 16 || i === 18 || i === 20) {
-          spawn('Garnish_ScallionRing', m.cx + 0.03, m.topY + 0.002, m.cz - 0.02, i * 0.9, 1.0);
-        }
-        if (i === 17 || i === 19 || i === 16) {
-          spawn('Garnish_CilantroLeaf', m.cx - 0.05, m.topY + 0.003, m.cz + 0.04, i * 1.5, 1.22);
+        if (i % 2 === 0) {
+          spawnOnSurface('Garnish_ScallionRing', m.cx, m.cz, 0.003, i * 0.9, 0.96, 0, 0, true);
+        } else {
+          spawnOnSurface('Garnish_CilantroLeaf', m.cx, m.cz, 0.002, i * 1.5, 1.15, 0, 0, true);
         }
       }
-      // Scatter 3 crisp scallion rings & 2 cilantro leaves resting cleanly on the outer noodle crown
-      for (const nIdx of [12, 13, 15]) {
+      for (const nIdx of [18, 20, 21]) {
         const mn = measurePiece(foodPieces[nIdx]);
-        spawn('Garnish_ScallionRing', mn.cx, mn.topY + 0.002, mn.cz, nIdx * 1.1, 0.96);
+        spawnOnSurface('Garnish_ScallionRing', mn.cx, mn.cz, 0.003, nIdx * 1.1, 0.92, 0, 0, true);
       }
-      const m14 = measurePiece(foodPieces[14]);
-      spawn('Garnish_CilantroLeaf', m14.cx, m14.topY + 0.003, m14.cz, 0.6, 1.24);
     } else if (dish.garnishType === 'sorpa_onion' && foodPieces.length > 0) {
-      // ZHAYMA: Golden caramelized onion crescents + feathery dill resting cleanly on top of wavy sheets!
       foodPieces.forEach((p, idx) => {
         const m = measurePiece(p);
-        spawn('Garnish_Onion', m.cx, m.topY + 0.002, m.cz, idx * 1.3, 1.35);
-        spawn('Garnish_DillSprig', m.cx + 0.05, m.topY + 0.004, m.cz + 0.02, idx * 1.8, 1.2);
+        spawnOnSurface('Garnish_Onion', m.cx, m.cz, 0.003, idx * 1.3, 1.28, 0, 0, true);
+        spawnOnSurface('Garnish_DillSprig', m.cx + 0.04, m.cz + 0.02, 0.002, idx * 1.8, 1.12, 0, 0, true);
       });
     } else if (dish.id === 'testo-manty') {
-      spawn('Garnish_DillSprig', 0.85, 0.156, 0.42, 0.6, 1.25);
+      spawnOnSurface('Garnish_DillSprig', 0.85, 0.42, 0.002, 0.6, 1.2, 0, 0, false);
+    } else if (dish.id === 'testo-pizza') {
+      // Real Meshy Neapolitan pizza already includes photorealistic mozzarella, sauce & basil; snap 2 crisp basil sprigs onto top!
+      spawnOnSurface('Garnish_CilantroLeaf', -0.22, 0.14, 0.003, 0.7, 1.18, 0, 0, true);
+      spawnOnSurface('Garnish_CilantroLeaf', 0.24, -0.18, 0.003, 2.2, 1.14, 0, 0, true);
     }
   }
 
@@ -935,6 +996,7 @@ export class AinushaStage {
 
   equipDish(dish: DishProduct) {
     this.currentDish = dish;
+    this.ensureDishAssets(dish);
     this.applyDishLabel(dish.id);
     this.clearDynamicGarnishes();
 
@@ -1025,6 +1087,10 @@ export class AinushaStage {
                 cm.roughness = 0.32;
               }
               cm.needsUpdate = true;
+            } else if (mName.startsWith('Meshy_') && cm.map) {
+              // Preserve real Meshy photographic albedo & normal map while applying raw->cooked shader transform!
+              if (hasVC) cm.vertexColors = true;
+              cookHandles.push(attachMeshyPhotoCookShader(cm, dish.cookMethod));
             } else if (texSet) {
               if (hasVC) cm.vertexColors = true;
               cookHandles.push(
@@ -1039,11 +1105,11 @@ export class AinushaStage {
     };
 
     if (dish.id === 'lagman') {
-      // 16 INDIVIDUAL hand-pulled wavy noodles + 5 hand-diced seared beef cubes + 5 crisp bell pepper strips = 26 pieces!
+      // 22 INDIVIDUAL hand-pulled wavy noodles + 6 seared beef cubes + 6 crisp bell pepper strips = 34 separate pieces!
       const lagmanNames = [
-        ...Array.from({ length: 16 }, (_, i) => `Lagman_Noodle_${i}`),
-        ...Array.from({ length: 5 }, (_, i) => `Lagman_Beef_${i}`),
-        ...Array.from({ length: 5 }, (_, i) => `Lagman_Pepper_${i}`),
+        ...Array.from({ length: 22 }, (_, i) => `Lagman_Noodle_${i}`),
+        ...Array.from({ length: 6 }, (_, i) => `Lagman_Beef_${i}`),
+        ...Array.from({ length: 6 }, (_, i) => `Lagman_Pepper_${i}`),
       ];
       for (const name of lagmanNames) {
         const tmpl = this.foodTemplates.get(name);

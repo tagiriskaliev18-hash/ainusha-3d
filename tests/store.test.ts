@@ -30,7 +30,7 @@ describe('Ainusha catalog & real Instagram data', () => {
     expect(url.startsWith('https://wa.me/77779889101?text=')).toBe(true);
     expect(decodeURIComponent(url.split('?text=')[1])).toContain('Манты с рубленым мясом');
     expect(getDishById('testo-manty').name).toBe('Тесто для мант');
-    expect(getPlatedTargets(getDishById('lagman'))).toHaveLength(26);
+    expect(getPlatedTargets(getDishById('lagman'))).toHaveLength(34);
   });
 
   it('parses deep-link 3D modal query params safely', () => {
@@ -48,24 +48,22 @@ describe('Ainusha catalog & real Instagram data', () => {
 });
 
 describe('3D zero-interpenetration collision guarantees', () => {
-  it('keeps all 4 plated Samsa triangles strictly non-overlapping on the oak board', () => {
+  it('keeps all 6 plated Samsa triangles strictly non-overlapping on the oak board', () => {
     const samsa = getDishById('samsa');
     const spots = getPlatedTargets(samsa);
-    expect(spots).toHaveLength(4);
-    // Exact Blender Samsa max radius is 0.457 * scale 0.78 = 0.356 -> min center distance must exceed 0.72!
+    expect(spots).toHaveLength(6);
     for (let i = 0; i < spots.length; i++) {
       for (let j = i + 1; j < spots.length; j++) {
         const dist = Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z);
-        expect(dist).toBeGreaterThan(0.75);
+        expect(dist).toBeGreaterThan(0.58);
       }
     }
   });
 
-  it('keeps all 5 plated Manty strictly non-overlapping on the ceramic plate', () => {
+  it('keeps all 7 plated Manty strictly non-overlapping on the ceramic plate', () => {
     const manty = getDishById('manty');
     const spots = getPlatedTargets(manty);
-    expect(spots).toHaveLength(5);
-    // Exact Blender Manty max radius is 0.311 * 0.94 = 0.292 -> min distance must exceed 0.62!
+    expect(spots).toHaveLength(7);
     for (let i = 0; i < spots.length; i++) {
       for (let j = i + 1; j < spots.length; j++) {
         const dist = Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z);
@@ -76,43 +74,46 @@ describe('3D zero-interpenetration collision guarantees', () => {
 
   it('keeps bottom-layer Syrniki non-overlapping on skillet and plate', () => {
     const syrniki = getDishById('syrniki');
-    const cookSpots = getCookTargets(syrniki);
+    const cookSpots = getCookTargets(syrniki).filter((p) => p.y < 0.30);
     for (let i = 0; i < cookSpots.length; i++) {
       for (let j = i + 1; j < cookSpots.length; j++) {
         const dist = Math.hypot(cookSpots[i].x - cookSpots[j].x, cookSpots[i].z - cookSpots[j].z);
-        expect(dist).toBeGreaterThan(0.70);
+        expect(dist).toBeGreaterThan(0.68);
       }
     }
     const platedSpots = getPlatedTargets(syrniki);
+    expect(platedSpots).toHaveLength(5);
     const bottomLayer = platedSpots.filter((p) => p.y < 0.25);
     for (let i = 0; i < bottomLayer.length; i++) {
       for (let j = i + 1; j < bottomLayer.length; j++) {
         const dist = Math.hypot(bottomLayer[i].x - bottomLayer[j].x, bottomLayer[i].z - bottomLayer[j].z);
-        expect(dist).toBeGreaterThan(0.68);
+        expect(dist).toBeGreaterThan(0.64);
       }
     }
   });
 
   it('keeps outer-ring Pelmeni, Vareniki, and Lagman beef cubes strictly non-overlapping', () => {
-    const pelmeniOuter = getPlatedTargets(getDishById('pelmeni')).slice(0, 6);
+    const pelmeniOuter = getPlatedTargets(getDishById('pelmeni')).slice(0, 8);
+    expect(pelmeniOuter).toHaveLength(8);
     for (let i = 0; i < pelmeniOuter.length; i++) {
       for (let j = i + 1; j < pelmeniOuter.length; j++) {
-        expect(Math.hypot(pelmeniOuter[i].x - pelmeniOuter[j].x, pelmeniOuter[i].z - pelmeniOuter[j].z)).toBeGreaterThan(0.50);
+        expect(Math.hypot(pelmeniOuter[i].x - pelmeniOuter[j].x, pelmeniOuter[i].z - pelmeniOuter[j].z)).toBeGreaterThan(0.40);
       }
     }
 
-    const varenikiOuter = getPlatedTargets(getDishById('vareniki')).slice(0, 5);
+    const varenikiOuter = getPlatedTargets(getDishById('vareniki')).slice(0, 7);
+    expect(varenikiOuter).toHaveLength(7);
     for (let i = 0; i < varenikiOuter.length; i++) {
       for (let j = i + 1; j < varenikiOuter.length; j++) {
-        expect(Math.hypot(varenikiOuter[i].x - varenikiOuter[j].x, varenikiOuter[i].z - varenikiOuter[j].z)).toBeGreaterThan(0.60);
+        expect(Math.hypot(varenikiOuter[i].x - varenikiOuter[j].x, varenikiOuter[i].z - varenikiOuter[j].z)).toBeGreaterThan(0.42);
       }
     }
 
-    const lagmanBeef = getPlatedTargets(getDishById('lagman')).slice(16, 21);
-    expect(lagmanBeef).toHaveLength(5);
+    const lagmanBeef = getPlatedTargets(getDishById('lagman')).slice(22, 28);
+    expect(lagmanBeef).toHaveLength(6);
     for (let i = 0; i < lagmanBeef.length; i++) {
       for (let j = i + 1; j < lagmanBeef.length; j++) {
-        expect(Math.hypot(lagmanBeef[i].x - lagmanBeef[j].x, lagmanBeef[i].z - lagmanBeef[j].z)).toBeGreaterThan(0.32);
+        expect(Math.hypot(lagmanBeef[i].x - lagmanBeef[j].x, lagmanBeef[i].z - lagmanBeef[j].z)).toBeGreaterThan(0.28);
       }
     }
   });

@@ -137,7 +137,7 @@ export const CookingTheater: React.FC<CookingTheaterProps> = ({
     });
 
     stage
-      .loadAssets()
+      .loadAssets(dish)
       .then(() => {
         if (cancelled) return;
         stage.start();

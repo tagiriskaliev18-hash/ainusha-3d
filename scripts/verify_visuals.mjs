@@ -117,6 +117,8 @@ async function run() {
       ['v2_08_3d_vareniki_plated.png', 'vareniki', 'plated'],
       ['v2_09_3d_lagman_plated.png', 'lagman', 'plated'],
       ['v2_10_3d_syrniki_plated.png', 'syrniki', 'plated'],
+      ['v2_10b_3d_pizza_plated.png', 'testo-pizza', 'plated'],
+      ['v2_10c_3d_puff_plated.png', 'testo-sloenoe', 'plated'],
     ];
 
     for (const [fname, dish, stage] of theaterCases) {
@@ -146,11 +148,28 @@ async function run() {
     const mOverflow = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     console.log(`[SHOT] v2_11_iphone_hero.png | overflowX=${mOverflow}`);
 
+    const t0 = Date.now();
     await mPage.goto(`${url}/?3d=manty&stage=plated`, { waitUntil: 'domcontentloaded' });
     await mPage.waitForFunction(() => window.__ainusha3d?.ready === true, null, { timeout: 25000 });
+    const modalLoadMs = Date.now() - t0;
+    const frameTimeMs = await mPage.evaluate(() => new Promise((resolve) => {
+      const times = [];
+      let last = performance.now();
+      function tick(now) {
+        times.push(now - last);
+        last = now;
+        if (times.length >= 25) {
+          const avg = times.reduce((a, b) => a + b, 0) / times.length;
+          resolve(Math.round(avg * 10) / 10);
+        } else {
+          requestAnimationFrame(tick);
+        }
+      }
+      requestAnimationFrame(tick);
+    }));
     await mPage.waitForTimeout(550);
     await mPage.screenshot({ path: path.join(SHOTS, 'v2_12_iphone_3d_manty.png') });
-    console.log('[SHOT] v2_12_iphone_3d_manty.png');
+    console.log(`[SHOT] v2_12_iphone_3d_manty.png | loadMs=${modalLoadMs} avgFrameMs=${frameTimeMs}`);
 
     await mPage.goto(`${url}/?3d=samsa&reduced=1`, { waitUntil: 'domcontentloaded' });
     await mPage.waitForFunction(() => window.__ainusha3d?.ready === true, null, { timeout: 25000 });

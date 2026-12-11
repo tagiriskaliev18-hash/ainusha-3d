@@ -441,3 +441,76 @@ export function attachDualCookShader(
   material.needsUpdate = true;
   return handle;
 }
+
+/**
+ * PHOTOREALISTIC MESHY-TEXTURE COOKING SHADER (PRESERVES REAL AI PHOTO-SCAN ALBEDO!)
+ * - Raw state (uCook = 0): slight frozen frost/flour desaturation & matte frosted roughness (0.90)
+ * - Cooked state (uCook = 1): full vibrant rich Meshy photo-scan albedo + warm Maillard caramelization
+ *   (deepened golden contrast, juicy butter/oil gloss ~0.26, gentle warm culinary rim SSS).
+ */
+export function attachMeshyPhotoCookShader(
+  material: THREE.MeshStandardMaterial,
+  method: CookMethod,
+): CookUniformHandle {
+  const handle: CookUniformHandle = { uCook: { value: 0 } };
+  const isBakeOrSear = method === 'skillet' || method === 'hearth';
+  const cookedRough = method === 'kazan' ? 0.20 : isBakeOrSear ? 0.30 : 0.24;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uCook = handle.uCook;
+    shader.uniforms.uCookedRough = { value: cookedRough };
+    shader.uniforms.uBakeMode = { value: isBakeOrSear ? 1.0 : 0.0 };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 wp = modelMatrix * vec4(transformed, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uCook;
+        uniform float uCookedRough;
+        uniform float uBakeMode;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNorm;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float cT = smoothstep(0.05, 0.96, uCook);
+        // Frozen/raw flour veil at uCook=0 -> full appetizing photo scan + golden Maillard richness at uCook=1
+        float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 frosted = mix(vec3(luma), diffuseColor.rgb, 0.58) * 1.12 + vec3(0.09, 0.085, 0.075);
+        vec3 cooked = clamp((diffuseColor.rgb - vec3(0.46)) * 1.16 + vec3(0.46), 0.0, 1.0);
+        cooked *= mix(vec3(1.02, 0.99, 0.94), vec3(1.06, 0.95, 0.82), uBakeMode);
+        diffuseColor.rgb = mix(frosted, cooked, cT);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.88, uCookedRough, smoothstep(0.10, 0.95, uCook));`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec3 viewDirW = normalize(cameraPosition - vWorldPos);
+        vec3 nW = normalize(vWorldNorm);
+        float rimF = pow(1.0 - max(0.0, dot(viewDirW, nW)), 2.8);
+        vec3 sssTint = mix(vec3(0.26, 0.19, 0.08), vec3(0.32, 0.17, 0.05), uBakeMode);
+        totalEmissiveRadiance += sssTint * (0.20 + 0.80 * rimF) * smoothstep(0.22, 1.0, uCook) * 0.12;`,
+      );
+  };
+  material.customProgramCacheKey = () => `ainusha-meshy-photo-cook-${method}`;
+  material.needsUpdate = true;
+  return handle;
+}

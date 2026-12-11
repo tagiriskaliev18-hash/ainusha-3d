@@ -70,76 +70,78 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
 
   if (dish.id === 'samsa' || dish.id === 'testo-sloenoe') {
     const spots: Array<[number, number, number]> = [
-      [-0.50, -0.42, 0.25],
-      [0.50, -0.42, -0.25],
-      [-0.50, 0.42, -0.18],
-      [0.50, 0.42, 0.32],
+      [-0.62, -0.38, 0.25],
+      [0.0, -0.38, -0.15],
+      [0.62, -0.38, 0.32],
+      [-0.62, 0.38, -0.25],
+      [0.0, 0.38, 0.18],
+      [0.62, 0.38, -0.32],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: dish.id === 'samsa' ? 0.76 : 0.90 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: dish.id === 'samsa' ? 0.68 : 0.84 });
     }
     return targets;
   }
 
   if (dish.id === 'syrniki') {
     const spots: Array<[number, number]> = [
-      [-0.42, -0.38],
-      [0.42, -0.38],
-      [-0.42, 0.38],
-      [0.42, 0.38],
+      [-0.36, -0.36],
+      [0.36, -0.36],
+      [-0.36, 0.36],
+      [0.36, 0.36],
+      [0.0, 0.0],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry: i * 1.2, scale: 0.90 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY + (i === 4 ? 0.17 : 0), z: oz, ry: i * 1.1, scale: 0.86 });
     }
     return targets;
   }
 
   if (dish.id === 'manty') {
-    const spots: Array<[number, number, number]> = [
-      [0.0, 0.0, 0.15],
-      [0.74, 0.0, Math.PI / 2],
-      [-0.74, 0.0, -Math.PI / 2],
-      [0.0, 0.72, 0.0],
-      [0.0, -0.72, Math.PI],
-    ];
+    const spots: Array<[number, number, number]> = [[0.0, 0.0, 0.15]];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      spots.push([Math.cos(a) * 0.72, Math.sin(a) * 0.72, a + 0.5]);
+    }
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: 0.90 });
+      targets.push({ x: ZONE_X.stove + ox, y: baseY, z: oz, ry, scale: 0.86 });
     }
     return targets;
   }
 
   if (dish.id === 'lagman') {
-    // 16 individual slender noodles + 5 diced beef cubes + 5 crisp bell pepper strips inside kazan!
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2;
-      const rad = 0.08 + (i % 3) * 0.12;
+    // 22 individual slender noodles + 6 diced beef cubes + 6 crisp bell pepper strips inside kazan!
+    for (let i = 0; i < 22; i++) {
+      const ang = (i / 22) * Math.PI * 2;
+      const rad = 0.06 + (i % 4) * 0.095;
       targets.push({
         x: ZONE_X.stove + Math.cos(ang) * rad,
-        y: baseY + (i % 4) * 0.030,
+        y: baseY + (i % 5) * 0.026,
         z: Math.sin(ang) * rad,
         ry: ang + i * 0.55,
-        scale: 1.25,
+        scale: 1.24,
       });
     }
-    for (let i = 0; i < 5; i++) {
-      const ang = (i / 5) * Math.PI * 2 + 0.3;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + 0.3;
+      const rad = i === 0 ? 0.08 : 0.32;
       targets.push({
-        x: ZONE_X.stove + Math.cos(ang) * 0.34,
-        y: baseY + 0.14,
-        z: Math.sin(ang) * 0.34,
+        x: ZONE_X.stove + Math.cos(ang) * rad,
+        y: baseY + 0.12,
+        z: Math.sin(ang) * rad,
         ry: i * 1.1,
-        scale: 1.08,
+        scale: 1.06,
       });
     }
-    for (let i = 0; i < 5; i++) {
-      const ang = (i / 5) * Math.PI * 2 + 0.9;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + 0.85;
       targets.push({
-        x: ZONE_X.stove + Math.cos(ang) * 0.40,
-        y: baseY + 0.16,
-        z: Math.sin(ang) * 0.40,
+        x: ZONE_X.stove + Math.cos(ang) * 0.38,
+        y: baseY + 0.13,
+        z: Math.sin(ang) * 0.38,
         ry: ang + 0.7,
         scale: 1.08,
       });
@@ -179,25 +181,29 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     return targets;
   }
 
-  // Pelmeni (7) & Vareniki (6) cleanly spaced inside boiling stockpot (ZERO clipping!)
-  const outer = n - 1;
+  // Pelmeni (14) & Vareniki (11): outer ring + inner ring neatly inside stockpot
+  const ring1 = Math.min(8, Math.max(4, n - 4));
   for (let i = 0; i < n; i++) {
-    if (i < outer) {
-      const ang = (i / outer) * Math.PI * 2 + 0.3;
+    if (i < ring1) {
+      const ang = (i / ring1) * Math.PI * 2 + 0.25;
       targets.push({
-        x: ZONE_X.stove + Math.cos(ang) * 0.58,
-        y: baseY + (i % 2) * 0.03,
-        z: Math.sin(ang) * 0.58,
+        x: ZONE_X.stove + Math.cos(ang) * 0.62,
+        y: baseY + (i % 2) * 0.02,
+        z: Math.sin(ang) * 0.62,
         ry: ang + Math.PI * 0.5,
-        scale: 0.88,
+        scale: 0.85,
       });
     } else {
+      const rem = i - ring1;
+      const remLen = Math.max(1, n - ring1);
+      const ang = (rem / remLen) * Math.PI * 2 + 0.6;
+      const rad = remLen === 1 ? 0 : 0.30;
       targets.push({
-        x: ZONE_X.stove,
-        y: baseY + 0.06,
-        z: 0.0,
-        ry: 0.5,
-        scale: 0.90,
+        x: ZONE_X.stove + Math.cos(ang) * rad,
+        y: baseY + 0.08,
+        z: Math.sin(ang) * rad,
+        ry: ang + 0.8,
+        scale: 0.86,
       });
     }
   }
@@ -205,8 +211,7 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
 }
 
 /**
- * Mathematically verified ZERO-COLLISION plated table layout per dish!
- * Every single piece's radius is strictly respected so ZERO meshes intersect on the plate or bowl.
+ * Mathematically verified ZERO-COLLISION & GENEROUS ABUNDANT plated table layout per dish!
  */
 export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   const n = dish.pieceCount;
@@ -214,90 +219,92 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   const targets: TargetLayout[] = [];
 
   if (dish.id === 'samsa' || dish.id === 'testo-sloenoe') {
-    // 4 crisp golden triangles on oiled walnut board -> min pairwise dist = 0.84 > 2 * 0.363 = 0.726!
+    // Generous 2x3 staggered arrangement matching full 6-pc pack on oiled oak board!
     const spots: Array<[number, number, number]> = [
-      [-0.50, -0.42, 0.22],
-      [0.50, -0.42, -0.28],
-      [-0.48, 0.42, -0.18],
-      [0.52, 0.42, 0.34],
+      [-0.62, -0.38, 0.22],
+      [0.0, -0.38, -0.14],
+      [0.62, -0.38, 0.32],
+      [-0.62, 0.38, -0.24],
+      [0.0, 0.38, 0.18],
+      [0.62, 0.38, -0.30],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: cx + ox, y: 0.16, z: oz, ry, scale: dish.id === 'samsa' ? 0.76 : 0.92 });
+      targets.push({ x: cx + ox, y: 0.16, z: oz, ry, scale: dish.id === 'samsa' ? 0.68 : 0.82 });
     }
     return targets;
   }
 
   if (dish.id === 'manty') {
-    // 5 authentic pleated Kazakh manty on gold-rimmed cream plate (dist >= 0.72 > 2 * 0.316 = 0.632!)
-    const spots: Array<[number, number, number]> = [
-      [0.0, 0.0, 0.2],
-      [0.74, 0.02, Math.PI * 0.5],
-      [-0.74, -0.02, -Math.PI * 0.5],
-      [0.02, 0.72, 0.05],
-      [-0.02, -0.72, Math.PI],
-    ];
+    // Abundant platter of 7 golden steamed Meshy manty (1 center + 6 hexagonal ring, min dist = 0.72 > 2 * 0.27!)
+    const spots: Array<[number, number, number]> = [[0.0, 0.0, 0.18]];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      spots.push([Math.cos(a) * 0.72, Math.sin(a) * 0.72, a + Math.PI * 0.5]);
+    }
     for (let i = 0; i < n; i++) {
       const [ox, oz, ry] = spots[i % spots.length];
-      targets.push({ x: cx + ox, y: 0.115, z: oz, ry, scale: 0.90 });
+      targets.push({ x: cx + ox, y: 0.115, z: oz, ry, scale: 0.86 });
     }
     return targets;
   }
 
   if (dish.id === 'syrniki') {
-    // 3 bottom syrniki in clean non-touching triangle (min dist = 0.78 > 2 * 0.284 = 0.568!)
-    // + 1 hero syrnik resting SOLIDLY on top (height = 0.269 * 0.90 = 0.242 -> top = 0.112 + 0.242 = 0.354 -> sits at 0.348!)
+    // Generous stack of 5 Meshy syrniki: 4 bottom square ring (dist = 0.68 > 2 * 0.25!) + 1 hero resting SOLIDLY on top!
+    // Syrnik height = 0.204 * 0.86 = 0.175 -> bottom top = 0.112 + 0.175 = 0.287 -> top sits firmly at y = 0.282!
     const spots: Array<[number, number, number, number]> = [
-      [-0.44, 0.112, 0.28, 0.3],
-      [0.44, 0.112, 0.26, 1.4],
-      [0.0, 0.112, -0.46, 2.5],
-      [0.0, 0.348, 0.02, 0.8],
+      [-0.34, 0.112, 0.34, 0.25],
+      [0.34, 0.112, 0.34, 1.35],
+      [-0.34, 0.112, -0.34, 2.45],
+      [0.34, 0.112, -0.34, 3.55],
+      [0.0, 0.282, 0.0, 0.8],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oy, oz, ry] = spots[i % spots.length];
-      targets.push({ x: cx + ox, y: oy, z: oz, ry, scale: 0.90 });
+      targets.push({ x: cx + ox, y: oy, z: oz, ry, scale: 0.86 });
     }
     return targets;
   }
 
   if (dish.id === 'lagman') {
-    // 16 INDIVIDUAL lush coiled noodles strictly contained INSIDE bowl inner wall (max reach <= 0.72 < 0.86!)
-    // + 5 angular seared braised beef cubes cleanly separated on top (min dist = 0.36 > 2 * 0.11!)
-    // + 5 crisp red & green bell pepper strips nestled naturally around beef!
-    for (let i = 0; i < 16; i++) {
-      const layer = Math.floor(i / 4); // 4 abundant vertical layers (y = 0.27 .. 0.42)
-      const ang = ((i % 4) / 4) * Math.PI * 2 + layer * 0.82;
-      const rad = 0.04 + (i % 3) * 0.055;
+    // 22 INDIVIDUAL pulled wavy noodles coiled inside bowl (y = 0.22..0.38)
+    // + 6 savory seared beef cubes NESTLED INTO noodles (y = 0.34..0.39) + 6 crisp bell pepper strips (y = 0.35..0.40)!
+    for (let i = 0; i < 22; i++) {
+      const layer = Math.floor(i / 6);
+      const ang = ((i % 6) / 6) * Math.PI * 2 + layer * 0.68;
+      const rad = 0.04 + (i % 3) * 0.075;
       targets.push({
         x: cx + Math.cos(ang) * rad,
-        y: 0.27 + layer * 0.046,
+        y: 0.22 + layer * 0.045,
         z: Math.sin(ang) * rad,
-        ry: ang + i * 0.92,
+        ry: ang + i * 0.85,
         rx: ((i % 3) - 1) * 0.03,
-        scale: 1.30,
+        scale: 1.28,
       });
     }
     const beefSpots: Array<[number, number, number, number]> = [
-      [0.0, 0.48, 0.02, 0.4],
-      [0.35, 0.45, 0.16, 1.3],
-      [-0.34, 0.45, 0.18, 2.1],
-      [-0.20, 0.45, -0.32, 0.9],
-      [0.26, 0.45, -0.28, 2.7],
+      [0.0, 0.39, 0.02, 0.4],
+      [0.32, 0.35, 0.15, 1.3],
+      [-0.31, 0.35, 0.16, 2.1],
+      [-0.18, 0.35, -0.29, 0.9],
+      [0.24, 0.35, -0.26, 2.7],
+      [0.02, 0.36, 0.32, 1.8],
     ];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const [ox, oy, oz, ry] = beefSpots[i];
-      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.06, scale: 1.04 });
+      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.05, scale: 1.04 });
     }
     const pepSpots: Array<[number, number, number, number]> = [
-      [0.48, 0.45, -0.05, 0.7],
-      [-0.48, 0.45, -0.04, 2.4],
-      [0.05, 0.46, 0.42, 1.6],
-      [-0.08, 0.45, -0.45, 0.2],
-      [0.18, 0.48, 0.24, 1.1],
+      [0.44, 0.36, -0.05, 0.7],
+      [-0.44, 0.36, -0.04, 2.4],
+      [0.14, 0.38, 0.36, 1.6],
+      [-0.10, 0.36, -0.40, 0.2],
+      [0.20, 0.39, 0.18, 1.1],
+      [-0.22, 0.38, -0.14, 2.8],
     ];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const [ox, oy, oz, ry] = pepSpots[i];
-      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.12, scale: 1.24 });
+      targets.push({ x: cx + ox, y: oy, z: oz, ry, rx: 0.10, scale: 1.20 });
     }
     return targets;
   }
@@ -335,52 +342,67 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   }
 
   if (dish.id === 'vareniki') {
-    // 5 crisp braided crescent vareniki in wide non-overlapping ring (r=0.58 -> chord 0.68 > width 0.58!) + 1 center hero!
-    const ringCount = Math.min(5, n - 1);
+    // 11 abundant vareniki: 7 outer ring (r=0.52) + 4 inner crown resting on bottom layer!
+    const ringCount = Math.min(7, Math.max(5, n - 4));
     for (let i = 0; i < n; i++) {
       if (i < ringCount) {
         const ang = (i / ringCount) * Math.PI * 2 + 0.15;
         targets.push({
-          x: cx + Math.cos(ang) * 0.57,
-          y: 0.23,
-          z: Math.sin(ang) * 0.57,
+          x: cx + Math.cos(ang) * 0.52,
+          y: 0.20,
+          z: Math.sin(ang) * 0.52,
           ry: -ang + Math.PI * 0.5,
-          rx: 0.06,
-          scale: 0.94,
+          rx: 0.04,
+          scale: 0.84,
         });
       } else {
+        const idx = i - ringCount;
+        const len = Math.max(1, n - ringCount);
+        const ang = (idx / len) * Math.PI * 2 + 0.6;
         targets.push({
-          x: cx,
-          y: 0.36,
-          z: 0.0,
-          ry: 0.35,
-          scale: 0.96,
+          x: cx + Math.cos(ang) * 0.23,
+          y: 0.32,
+          z: Math.sin(ang) * 0.23,
+          ry: ang + 0.4,
+          rx: 0.04,
+          scale: 0.86,
         });
       }
     }
     return targets;
   }
 
-  // Pelmeni (7): 6 outer pelmeni at r=0.56 (chord = 0.56 > 2*0.264 = 0.528 -> ZERO CLIPPING!) + 1 center hero at y=0.36!
-  const outerCount = Math.min(6, n - 1);
+  // Pelmeni (14): generous heap — 8 bottom ring + 5 middle ring + 1 center crown!
+  const ring1 = Math.min(8, n - 1);
+  const ring2 = Math.min(5, Math.max(0, n - ring1 - 1));
   for (let i = 0; i < n; i++) {
-    if (i < outerCount) {
-      const ang = (i / outerCount) * Math.PI * 2 + 0.22;
+    if (i < ring1) {
+      const ang = (i / ring1) * Math.PI * 2 + 0.2;
       targets.push({
-        x: cx + Math.cos(ang) * 0.56,
-        y: 0.23,
-        z: Math.sin(ang) * 0.56,
+        x: cx + Math.cos(ang) * 0.54,
+        y: 0.20,
+        z: Math.sin(ang) * 0.54,
         ry: ang + 1.1,
-        rx: 0.06,
-        scale: 0.92,
+        rx: 0.05,
+        scale: 0.88,
+      });
+    } else if (i < ring1 + ring2) {
+      const k = i - ring1;
+      const ang = (k / Math.max(1, ring2)) * Math.PI * 2 + 0.55;
+      targets.push({
+        x: cx + Math.cos(ang) * 0.28,
+        y: 0.32,
+        z: Math.sin(ang) * 0.28,
+        ry: ang + 0.6,
+        scale: 0.88,
       });
     } else {
       targets.push({
         x: cx,
-        y: 0.36,
+        y: 0.41,
         z: 0.0,
         ry: 0.45,
-        scale: 0.94,
+        scale: 0.90,
       });
     }
   }

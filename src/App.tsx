@@ -27,6 +27,7 @@ import {
   type DishProduct,
   type ProductCategory,
 } from './data/products';
+import { preloadAinusha3DAssets } from './scene/AinushaStage';
 import { parseUrlState } from './scene/urlState';
 import { AinushaLogo } from './ui/AinushaLogo';
 import { CookingTheater } from './ui/CookingTheater';
@@ -53,11 +54,17 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     window.__ready = true;
+    const warmTimer = window.setTimeout(preloadAinusha3DAssets, 700);
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq || initialUrl.current.reducedMotionOverride !== null) return;
+    if (!mq || initialUrl.current.reducedMotionOverride !== null) {
+      return () => window.clearTimeout(warmTimer);
+    }
     const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    return () => {
+      window.clearTimeout(warmTimer);
+      mq.removeEventListener('change', onChange);
+    };
   }, []);
 
   useEffect(() => {
