@@ -47,23 +47,15 @@ export const App: React.FC = () => {
     initialUrl.current.open3dDish ? getDishById(initialUrl.current.open3dDish) : null,
   );
   const [initial3dStage, setInitial3dStage] = useState(initialUrl.current.stage);
-  const [reducedMotion, setReducedMotion] = useState(() => {
-    if (initialUrl.current.reducedMotionOverride !== null) return initialUrl.current.reducedMotionOverride;
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  });
+  const [reducedMotion] = useState(
+    () => initialUrl.current.reducedMotionOverride === true,
+  );
 
   useEffect(() => {
     window.__ready = true;
     const warmTimer = window.setTimeout(preloadAinusha3DAssets, 700);
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq || initialUrl.current.reducedMotionOverride !== null) {
-      return () => window.clearTimeout(warmTimer);
-    }
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener('change', onChange);
     return () => {
       window.clearTimeout(warmTimer);
-      mq.removeEventListener('change', onChange);
     };
   }, []);
 
@@ -135,34 +127,27 @@ export const App: React.FC = () => {
         <section className="hero-section">
           <div className="wrap hero-grid">
             <div className="hero-copy">
-              <div className="halal-chip">
-                <Award size={15} strokeWidth={2.1} />
+              <div className="hero-kicker">
                 <span>
                   {SHOP_INFO.halalBadge} · {SHOP_INFO.city}
                 </span>
               </div>
 
-              <h1 className="hero-title">
-                Горячий домашний дастархан <span className="brand-red">за 7 минут</span>
-              </h1>
+              <h1 className="hero-title">Горячий домашний дастархан за 7 минут</h1>
 
               <p className="hero-lead">
-                Более 45 видов пельменей, мантов, самсы, сырников и свежего теста ручной лепки в Уральске.
-                Нажмите «Готовить» на любом блюде — и смотрите пошаговый 3D-рецепт от пачки до стола.
+                Более 45 видов пельменей, мантов, самсы, сырников и свежего теста ручной лепки в Уральске. Нажмите
+                «Готовить в 3D» на любом блюде — и смотрите пошаговый рецепт от пачки до стола.
               </p>
 
               <div className="hero-actions">
-                <button type="button" className="btn-primary btn-hero-cook" onClick={() => scrollToSection('menu')}>
+                <button type="button" className="btn-primary btn-hero-cook" onClick={() => openDishIn3D(DISHES[0])}>
                   <Flame size={18} />
                   <span>Готовить в 3D</span>
                 </button>
-                <button type="button" className="btn-secondary" onClick={() => scrollToSection('recipes')}>
+                <button type="button" className="btn-secondary" onClick={() => scrollToSection('menu')}>
                   <BookOpen size={17} />
-                  <span>Рецепты цеха</span>
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => scrollToSection('visit')}>
-                  <MapPin size={17} />
-                  <span>На карте</span>
+                  <span>Смотреть меню</span>
                 </button>
               </div>
 
@@ -346,7 +331,7 @@ export const App: React.FC = () => {
               ))}
             </div>
 
-            <div className="recipe-showcase">
+            <div key={selectedRecipeDish.id} className="recipe-showcase">
               <div className="recipe-media-col">
                 <div className="recipe-photo-box">
                   <img
@@ -460,7 +445,7 @@ export const App: React.FC = () => {
                     <a
                       href={`${SHOP_INFO.links.whatsapp}?text=${encodeURIComponent(`Здравствуйте, Айнуша! Подскажите по набору ${set.name} (${formatTenge(set.price)}).`)}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="set-link"
                     >
                       <span>Написать в WhatsApp</span>
@@ -577,7 +562,7 @@ export const App: React.FC = () => {
                       <span>Официальный Instagram</span>
                     </dt>
                     <dd>
-                      <a href={SHOP_INFO.links.instagram} target="_blank" rel="noreferrer" className="contact-ig-link">
+                      <a href={SHOP_INFO.links.instagram} target="_blank" rel="noopener noreferrer" className="contact-ig-link">
                         {SHOP_INFO.handle} ({SHOP_INFO.followers} подписчиков)
                       </a>
                     </dd>
@@ -585,15 +570,15 @@ export const App: React.FC = () => {
                 </dl>
 
                 <div className="visit-buttons">
-                  <a href={SHOP_INFO.links.twoGis} target="_blank" rel="noreferrer" className="btn-primary">
+                  <a href={SHOP_INFO.links.twoGis} target="_blank" rel="noopener noreferrer" className="btn-primary">
                     <MapPin size={16} />
                     <span>Открыть в 2ГИС</span>
                   </a>
-                  <a href={SHOP_INFO.links.yandexMaps} target="_blank" rel="noreferrer" className="btn-secondary">
+                  <a href={SHOP_INFO.links.yandexMaps} target="_blank" rel="noopener noreferrer" className="btn-secondary">
                     <span>Яндекс Карты</span>
                     <ExternalLink size={15} />
                   </a>
-                  <a href={buildWhatsAppInquiryUrl()} target="_blank" rel="noreferrer" className="btn-whatsapp-solid">
+                  <a href={buildWhatsAppInquiryUrl()} target="_blank" rel="noopener noreferrer" className="btn-whatsapp-solid">
                     <MessageCircle size={16} />
                     <span>Написать в WhatsApp</span>
                   </a>
@@ -612,7 +597,7 @@ export const App: React.FC = () => {
           <p>
             {SHOP_INFO.legalSeller} · {SHOP_INFO.address} · {SHOP_INFO.halalBadge}
           </p>
-          <a href={SHOP_INFO.links.instagram} target="_blank" rel="noreferrer" className="footer-ig">
+          <a href={SHOP_INFO.links.instagram} target="_blank" rel="noopener noreferrer" className="footer-ig">
             <Instagram size={16} />
             <span>{SHOP_INFO.handle}</span>
           </a>

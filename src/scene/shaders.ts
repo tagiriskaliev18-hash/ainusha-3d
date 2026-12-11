@@ -404,11 +404,11 @@ export function attachDualCookShader(
         } else {
           diffuseColor.rgb = mix(diffuseColor.rgb, cookedSample.rgb, cT);
         }
-        // Natural warm photographic micro-contrast (calibrated for AgX without red oversaturation!)
-        vec3 centered = diffuseColor.rgb - vec3(0.5);
-        diffuseColor.rgb = clamp(vec3(0.5) + centered * (1.0 + 0.08 * cT), 0.0, 1.0);
+        // Crisp editorial micro-contrast, rich chroma & subtle Maillard glaze for AgX tone mapping
+        vec3 centered = diffuseColor.rgb - vec3(0.47);
+        diffuseColor.rgb = clamp(vec3(0.47) + centered * (1.0 + 0.24 * cT), 0.0, 1.0);
         float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-        diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.0 + 0.10 * cT);`,
+        diffuseColor.rgb = clamp(mix(vec3(luma), diffuseColor.rgb, 1.0 + 0.34 * cT) * mix(vec3(1.0), vec3(1.04, 0.96, 0.84), cT * 0.45), 0.0, 1.0);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -437,7 +437,7 @@ export function attachDualCookShader(
         totalEmissiveRadiance += sssTint * backScatter * smoothstep(0.18, 1.0, uCook) * 0.16;`,
       );
   };
-  material.customProgramCacheKey = () => `ainusha-dual-cook-v5-contrast-${method}`;
+  material.customProgramCacheKey = () => `ainusha-dual-cook-v6-vivid-${method}`;
   material.needsUpdate = true;
   return handle;
 }
@@ -454,7 +454,7 @@ export function attachMeshyPhotoCookShader(
 ): CookUniformHandle {
   const handle: CookUniformHandle = { uCook: { value: 0 } };
   const isBakeOrSear = method === 'skillet' || method === 'hearth';
-  const cookedRough = method === 'kazan' ? 0.20 : isBakeOrSear ? 0.30 : 0.24;
+  const cookedRough = method === 'kazan' ? 0.16 : isBakeOrSear ? 0.22 : 0.18;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCook = handle.uCook;
@@ -490,9 +490,10 @@ export function attachMeshyPhotoCookShader(
         float cT = smoothstep(0.05, 0.96, uCook);
         // Frozen/raw flour veil at uCook=0 -> full appetizing photo scan + golden Maillard richness at uCook=1
         float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-        vec3 frosted = mix(vec3(luma), diffuseColor.rgb, 0.58) * 1.12 + vec3(0.09, 0.085, 0.075);
-        vec3 cooked = clamp((diffuseColor.rgb - vec3(0.46)) * 1.16 + vec3(0.46), 0.0, 1.0);
-        cooked *= mix(vec3(1.02, 0.99, 0.94), vec3(1.06, 0.95, 0.82), uBakeMode);
+        vec3 frosted = mix(vec3(luma), diffuseColor.rgb, 0.85) * 1.04;
+        vec3 cookedBase = clamp((diffuseColor.rgb - vec3(0.46)) * 1.26 + vec3(0.46), 0.0, 1.0);
+        float cookedLuma = dot(cookedBase, vec3(0.299, 0.587, 0.114));
+        vec3 cooked = clamp(mix(vec3(cookedLuma), cookedBase, 1.36) * mix(vec3(1.03, 0.99, 0.95), vec3(1.08, 0.94, 0.78), uBakeMode), 0.0, 1.0);
         diffuseColor.rgb = mix(frosted, cooked, cT);`,
       )
       .replace(
@@ -510,7 +511,7 @@ export function attachMeshyPhotoCookShader(
         totalEmissiveRadiance += sssTint * (0.20 + 0.80 * rimF) * smoothstep(0.22, 1.0, uCook) * 0.12;`,
       );
   };
-  material.customProgramCacheKey = () => `ainusha-meshy-photo-cook-${method}`;
+  material.customProgramCacheKey = () => `ainusha-meshy-cook-v6-vivid-${method}`;
   material.needsUpdate = true;
   return handle;
 }

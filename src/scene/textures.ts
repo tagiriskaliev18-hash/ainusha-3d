@@ -93,7 +93,7 @@ export function createHoneyOakTexture(): { map: THREE.CanvasTexture; bumpMap: TH
   const [bc, bctx] = makeCanvas(S, S);
   const rand = mulberry32(7339);
 
-  ctx.fillStyle = '#7E4F28';
+  ctx.fillStyle = '#5A3516';
   ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, S, S);
@@ -103,11 +103,11 @@ export function createHoneyOakTexture(): { map: THREE.CanvasTexture; bumpMap: TH
 
   for (let p = 0; p < plankCount; p++) {
     const y0 = p * plankH;
-    const toneShift = (rand() - 0.5) * 20;
+    const toneShift = (rand() - 0.5) * 18;
     const grad = ctx.createLinearGradient(0, y0, S, y0 + plankH);
-    grad.addColorStop(0, `rgb(${122 + toneShift}, ${76 + toneShift * 0.72}, ${38 + toneShift * 0.45})`);
-    grad.addColorStop(0.5, `rgb(${136 + toneShift}, ${88 + toneShift * 0.72}, ${46 + toneShift * 0.45})`);
-    grad.addColorStop(1, `rgb(${116 + toneShift}, ${72 + toneShift * 0.72}, ${35 + toneShift * 0.45})`);
+    grad.addColorStop(0, `rgb(${86 + toneShift}, ${52 + toneShift * 0.72}, ${24 + toneShift * 0.45})`);
+    grad.addColorStop(0.5, `rgb(${98 + toneShift}, ${60 + toneShift * 0.72}, ${28 + toneShift * 0.45})`);
+    grad.addColorStop(1, `rgb(${80 + toneShift}, ${48 + toneShift * 0.72}, ${21 + toneShift * 0.45})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, y0, S, plankH);
 

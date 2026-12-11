@@ -528,9 +528,16 @@ export class CookingDirector {
     this.callbacks.onProgress(progressVal, step.title, clampedIdx);
   }
 
-  playFullCookingFilm(dish: DishProduct) {
+  playFromStep(dish: DishProduct, stepIndex: number) {
+    const stepTimes = [0, 1.72, 3.45, 6.60];
+    const t = stepTimes[Math.max(0, Math.min(3, stepIndex))];
+    this.playFullCookingFilm(dish, true);
+    this.activeTl?.play(t);
+  }
+
+  playFullCookingFilm(dish: DishProduct, forcePlay = false) {
     this.killActive();
-    if (this.reducedMotion) {
+    if (this.reducedMotion && !forcePlay) {
       this.jumpToRecipeStep(dish, 3);
       this.callbacks.onComplete();
       return;

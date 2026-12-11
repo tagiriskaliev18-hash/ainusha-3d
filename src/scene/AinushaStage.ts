@@ -152,6 +152,9 @@ export class AinushaStage {
 
   private sunLight!: THREE.DirectionalLight;
   private sunTarget!: THREE.Object3D;
+  private sunSpot!: THREE.SpotLight;
+  private rimLight!: THREE.DirectionalLight;
+  private sunShaft!: THREE.Mesh;
 
   private readonly foodTemplates = new Map<string, THREE.Object3D>();
   private readonly garnishTemplates = new Map<string, THREE.Object3D>();
@@ -246,17 +249,17 @@ export class AinushaStage {
 
     // High-contrast culinary studio softbox environment (crisp window highlights + rich deep fill!)
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color('#7C654D');
+    envScene.background = new THREE.Color('#382B20');
 
     const panels: Array<{ pos: [number, number, number]; scale: [number, number, number]; color: string; intensity: number }> = [
       // Bright crisp morning window softbox on side-left -> appetizing butter, berry & ceramic highlights!
-      { pos: [-9.2, 4.4, 3.8], scale: [5.5, 5.2, 0.2], color: '#FFF6E2', intensity: 3.4 },
+      { pos: [-9.2, 4.4, 3.8], scale: [5.5, 5.2, 0.2], color: '#FFF5DF', intensity: 3.8 },
       // Focused overhead warm culinary key strip
-      { pos: [0, 8.6, 1.2], scale: [10, 0.2, 4.8], color: '#FFF8EC', intensity: 1.05 },
+      { pos: [0, 8.6, 1.2], scale: [10, 0.2, 4.8], color: '#FFF9ED', intensity: 0.72 },
       // Golden sunlit rim on back-right -> highlights steam, pastry layers & glossy foil pack!
-      { pos: [8.4, 3.4, -6.2], scale: [7.0, 3.4, 0.2], color: '#FFC366', intensity: 1.85 },
+      { pos: [8.4, 3.4, -6.2], scale: [7.0, 3.4, 0.2], color: '#FFBF62', intensity: 2.15 },
       // Deep warm dark espresso negative fill underneath -> juicy contrast in creases!
-      { pos: [0, -4.5, 0], scale: [20, 0.2, 12], color: '#38200D', intensity: 0.45 },
+      { pos: [0, -4.5, 0], scale: [20, 0.2, 12], color: '#1C140E', intensity: 0.20 },
     ];
 
     for (const box of panels) {
@@ -271,18 +274,18 @@ export class AinushaStage {
 
     const envRT = pmrem.fromScene(envScene, 0.04);
     this.scene.environment = envRT.texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.68;
     pmrem.dispose();
     this.disposables.push(envRT);
   }
 
   private setupLights() {
-    // Low, crisp sky-vs-walnut hemisphere light so shadows stay deep & contrasty (never muddy flat!)
-    const hemi = new THREE.HemisphereLight('#EEF4FF', '#4C2E16', 0.24);
+    // Low, crisp sky-vs-walnut hemisphere light so shadows stay deep & contrasty (never washed out!)
+    const hemi = new THREE.HemisphereLight('#EBF2FF', '#2E1A0C', 0.14);
     this.scene.add(hemi);
 
-    // Side-grazing morning sunbeam key light with TIGHT dynamic frustum following active zone!
-    const sun = new THREE.DirectionalLight('#FFF0D4', 2.95);
+    // Side-grazing morning sunbeam key light with TIGHT dynamic frustum following active zone (single shadow caster for 60fps!)
+    const sun = new THREE.DirectionalLight('#FFF0D2', 3.15);
     sun.position.set(ZONE_X.pack - 3.6, 5.6, 4.2);
     sun.castShadow = true;
     const shadowRes = window.innerWidth <= 768 ? 1024 : 2048;
@@ -304,10 +307,60 @@ export class AinushaStage {
     this.sunLight = sun;
     this.sunTarget = target;
 
+    // Focused sunlight pool directly onto the active dish/product (no extra shadow map cost!)
+    const spot = new THREE.SpotLight('#FFF2D4', 44, 15, Math.PI / 5.4, 0.52, 1.35);
+    spot.position.set(ZONE_X.pack - 3.0, 4.8, 2.8);
+    spot.castShadow = false;
+    spot.target = target;
+    this.scene.add(spot);
+    this.sunSpot = spot;
+
     // Warm golden culinary backlight rim (makes translucent dough, herbs, berries & steam glow!)
-    const rim = new THREE.DirectionalLight('#FFBE5C', 1.25);
-    rim.position.set(4.5, 4.2, -5.2);
+    const rim = new THREE.DirectionalLight('#FFB854', 1.65);
+    rim.position.set(ZONE_X.pack + 3.8, 3.8, -4.6);
+    rim.castShadow = false;
+    rim.target = target;
     this.scene.add(rim);
+    this.rimLight = rim;
+
+    // Subtle smooth Fresnel-faded sunlight shaft falling diagonally onto active dish (ZERO hard edge!)
+    const beamGeo = new THREE.CylinderGeometry(0.45, 1.45, 5.2, 24, 1, true);
+    const beamMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float edge = pow(max(0.0, dot(normalize(vViewNormal), normalize(vViewDir))), 2.8);
+          float vFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.22, vUv.y);
+          float alpha = edge * vFade * 0.085;
+          gl_FragColor = vec4(1.0, 0.89, 0.66, alpha);
+        }
+      `,
+    });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(ZONE_X.pack - 1.25, 2.45, 0.95);
+    beam.rotation.set(0.28, 0, -0.54);
+    beam.raycast = () => {};
+    this.scene.add(beam);
+    this.sunShaft = beam;
+    this.disposables.push(beamGeo, beamMat);
   }
 
   private setupSunlitKitchen() {
@@ -1210,9 +1263,12 @@ export class AinushaStage {
     );
     this.camera.lookAt(this.camState.targetX, this.camState.targetY, this.camState.targetZ);
 
-    // Keep tight high-resolution shadow frustum centered strictly over the active zone!
+    // Keep tight high-resolution shadow frustum, SpotLight pool, rim & sunlight beam centered over active zone!
     this.sunTarget.position.set(this.camState.targetX, 0.2, 0.0);
     this.sunLight.position.set(this.camState.targetX - 3.6, 5.6, 4.2);
+    this.sunSpot.position.set(this.camState.targetX - 3.0, 4.8, 2.8);
+    this.rimLight.position.set(this.camState.targetX + 3.8, 3.8, -4.6);
+    this.sunShaft.position.set(this.camState.targetX - 1.25, 2.45, 0.95);
 
     this.rig.flameUniforms.uTime.value = this.elapsed;
     this.rig.hearthUniforms.uTime.value = this.elapsed;

@@ -163,7 +163,7 @@ export const CookingTheater: React.FC<CookingTheaterProps> = ({
           },
           replay: () => {
             setFinished(false);
-            director.playFullCookingFilm(dish);
+            director.playFullCookingFilm(dish, true);
           },
           renderer: stage.renderer,
         };
@@ -186,13 +186,13 @@ export const CookingTheater: React.FC<CookingTheaterProps> = ({
     if (!directorRef.current) return;
     setFinished(false);
     setShowFullRecipe(false);
-    directorRef.current.playFullCookingFilm(dish);
+    directorRef.current.playFullCookingFilm(dish, true);
   };
 
   const handleSelectStep = (idx: number) => {
     if (!directorRef.current) return;
-    setFinished(idx === 3);
-    directorRef.current.jumpToRecipeStep(dish, idx);
+    setFinished(false);
+    directorRef.current.playFromStep(dish, idx);
   };
 
   return (
