@@ -76,6 +76,9 @@ export const App: React.FC = () => {
     document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   };
 
+  const base = import.meta.env.BASE_URL || './';
+  const assetUrl = (p: string) => (p.startsWith('/') ? `${base}${p.slice(1)}` : p);
+
   return (
     <div className="site-page">
       <a className="skip-link" href="#menu">
@@ -118,12 +121,12 @@ export const App: React.FC = () => {
               </div>
 
               <h1 className="hero-title">
-                Домашние полуфабрикаты <span className="brand-red">Айнуша</span> — горячий дастархан за 7 минут
+                Горячий домашний дастархан <span className="brand-red">за 7 минут</span>
               </h1>
 
               <p className="hero-lead">
-                45+ видов сочных пельменей, мантов, сырников, самсы и свежего теста ручной лепки без добавок.
-                Нажмите на любое блюдо ниже — и посмотрите, как оно готовится от пачки до стола.
+                Более 45 видов пельменей, мантов, самсы, сырников и свежего теста ручной лепки в Уральске.
+                Нажмите на любое блюдо ниже — и увидите в 3D, как оно готовится от пачки до стола.
               </p>
 
               <div className="hero-actions">
@@ -154,7 +157,7 @@ export const App: React.FC = () => {
 
             <div className="hero-visual">
               <img
-                src="/images/hero-feast.jpg"
+                src={assetUrl('/images/hero-feast.jpg')}
                 alt="Горячие домашние пельмени, манты, сырники и слоёная самса Айнуша на солнечном столе"
                 width={1200}
                 height={900}
@@ -172,9 +175,9 @@ export const App: React.FC = () => {
           <div className="wrap">
             <div className="section-head">
               <div>
-                <h2>Выбирайте любимое блюдо</h2>
+                <h2>Меню цеха «Айнуша»</h2>
                 <p className="section-lead">
-                  Нажмите на любую позицию — упаковка сама откроется, блюдо приготовится и подастся на стол в 3D.
+                  Кликните на карточку — пачка откроется сама, блюдо приготовится и красиво подастся на стол.
                 </p>
               </div>
 
@@ -227,7 +230,7 @@ export const App: React.FC = () => {
                 >
                   <div className="dish-photo-frame">
                     <img
-                      src={dish.image}
+                      src={assetUrl(dish.image)}
                       alt={`${dish.name} Айнуша с упаковкой`}
                       loading="lazy"
                       width={800}
@@ -262,9 +265,9 @@ export const App: React.FC = () => {
           <div className="wrap">
             <div className="section-head">
               <div>
-                <h2>Выгодные сеты для всей семьи</h2>
+                <h2>Готовые сеты для всей семьи</h2>
                 <p className="section-lead">
-                  Готовые наборы из нашего Instagram {SHOP_INFO.handle} — можно забрать в магазине или заказать с бесплатной доставкой.
+                  Любимые наборы из {SHOP_INFO.handle} — удобно забрать в магазине или заказать домой с бесплатной доставкой.
                 </p>
               </div>
               <div className="loyalty-banner">
@@ -275,23 +278,34 @@ export const App: React.FC = () => {
 
             <div className="sets-grid">
               {COMBO_SETS.map((set) => (
-                <div key={set.id} className="set-card">
-                  <div className="set-top">
+                <article key={set.id} className="set-card">
+                  <div className="set-photo-frame">
+                    <img
+                      src={assetUrl(set.image)}
+                      alt={`${set.name} — домашний набор полуфабрикатов Айнуша`}
+                      loading="lazy"
+                      width={800}
+                      height={600}
+                    />
                     <span className="set-tag">{set.tag}</span>
-                    <strong className="set-price">{formatTenge(set.price)}</strong>
                   </div>
-                  <h3>{set.name}</h3>
-                  <p>{set.itemsSummary}</p>
-                  <a
-                    href={`${SHOP_INFO.links.whatsapp}?text=${encodeURIComponent(`Здравствуйте, Айнуша! Подскажите по набору ${set.name} (${formatTenge(set.price)}).`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="set-link"
-                  >
-                    <span>Уточнить наличие в WhatsApp</span>
-                    <ExternalLink size={14} />
-                  </a>
-                </div>
+                  <div className="set-card-body">
+                    <div className="set-top">
+                      <h3>{set.name}</h3>
+                      <strong className="set-price">{formatTenge(set.price)}</strong>
+                    </div>
+                    <p>{set.itemsSummary}</p>
+                    <a
+                      href={`${SHOP_INFO.links.whatsapp}?text=${encodeURIComponent(`Здравствуйте, Айнуша! Подскажите по набору ${set.name} (${formatTenge(set.price)}).`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="set-link"
+                    >
+                      <span>Написать в WhatsApp</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </article>
               ))}
             </div>
           </div>

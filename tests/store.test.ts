@@ -28,7 +28,9 @@ describe('Ainusha catalog & real Instagram data', () => {
 
     const url = buildWhatsAppInquiryUrl(getDishById('manty'));
     expect(url.startsWith('https://wa.me/77779889101?text=')).toBe(true);
-    expect(decodeURIComponent(url.split('?text=')[1])).toContain('Манты домашние с мясом');
+    expect(decodeURIComponent(url.split('?text=')[1])).toContain('Манты с рубленым мясом');
+    expect(getDishById('testo-manty').name).toBe('Тесто для мант');
+    expect(getPlatedTargets(getDishById('lagman'))).toHaveLength(26);
   });
 
   it('parses deep-link 3D modal query params safely', () => {

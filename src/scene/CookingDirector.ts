@@ -114,8 +114,44 @@ export function getCookTargets(dish: DishProduct): TargetLayout[] {
     return targets;
   }
 
-  if (dish.id === 'lagman' || dish.id === 'testo-pizza') {
-    return [{ x: ZONE_X.stove, y: baseY, z: 0, ry: 0.25, scale: dish.id === 'lagman' ? 1.38 : 1.05 }];
+  if (dish.id === 'lagman') {
+    // 16 INDIVIDUAL pulled noodles + 5 individual beef chunks + 5 individual pepper slices simmering inside kazan!
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const rad = 0.08 + (i % 3) * 0.12;
+      targets.push({
+        x: ZONE_X.stove + Math.cos(ang) * rad,
+        y: baseY + (i % 5) * 0.032,
+        z: Math.sin(ang) * rad,
+        ry: ang + i * 0.55,
+        scale: 1.32,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + 0.3;
+      targets.push({
+        x: ZONE_X.stove + Math.cos(ang) * 0.36,
+        y: baseY + 0.14,
+        z: Math.sin(ang) * 0.36,
+        ry: i * 1.1,
+        scale: 1.15,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + 0.9;
+      targets.push({
+        x: ZONE_X.stove + Math.cos(ang) * 0.42,
+        y: baseY + 0.16,
+        z: Math.sin(ang) * 0.42,
+        ry: ang + 0.7,
+        scale: 1.15,
+      });
+    }
+    return targets;
+  }
+
+  if (dish.id === 'testo-pizza') {
+    return [{ x: ZONE_X.stove, y: baseY, z: 0, ry: 0.25, scale: 1.05 }];
   }
 
   if (dish.id === 'testo-manty') {
@@ -206,12 +242,13 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   }
 
   if (dish.id === 'syrniki') {
-    // 3 bottom syrniki in clean non-touching triangle (dist 0.74 > 2 * 0.29!) + 1 hero syrnik stacked cleanly ON TOP!
+    // 3 bottom syrniki in clean non-touching triangle (dist 0.74 > 2 * 0.29!) + 1 hero syrnik resting solidly ON TOP!
+    // Each Food_Syrnik height ≈ 0.29 * 0.90 = 0.261 -> bottom y=0.112 -> top y=0.373 -> hero sits firmly at y=0.362!
     const spots: Array<[number, number, number, number]> = [
-      [-0.42, 0.115, 0.26, 0.3],
-      [0.42, 0.115, 0.24, 1.4],
-      [0.0, 0.115, -0.44, 2.5],
-      [0.0, 0.39, 0.02, 0.8], // Resting cleanly atop the 3 bottom syrniki (height ~0.275 + 0.115 = 0.39!)
+      [-0.42, 0.112, 0.26, 0.3],
+      [0.42, 0.112, 0.24, 1.4],
+      [0.0, 0.112, -0.44, 2.5],
+      [0.0, 0.362, 0.02, 0.8],
     ];
     for (let i = 0; i < n; i++) {
       const [ox, oy, oz, ry] = spots[i % spots.length];
@@ -221,8 +258,45 @@ export function getPlatedTargets(dish: DishProduct): TargetLayout[] {
   }
 
   if (dish.id === 'lagman') {
-    // Single rich lush mound of pulled noodles + beef + crimson peppers + cilantro nestled cleanly inside bowl!
-    return [{ x: cx, y: 0.24, z: 0.0, ry: 0.3, scale: 1.42 }];
+    // 16 INDIVIDUAL hand-pulled wavy noodles coiled naturally in bowl + 5 braised beef chunks + 5 red/green pepper slices!
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + 0.15;
+      const rad = 0.05 + (i % 4) * 0.085;
+      const layer = Math.floor(i / 4);
+      targets.push({
+        x: cx + Math.cos(ang) * rad,
+        y: 0.26 + layer * 0.055 + (i % 2) * 0.018,
+        z: Math.sin(ang) * rad,
+        ry: ang + i * 0.75,
+        rx: ((i % 3) - 1) * 0.06,
+        scale: 1.34,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + 0.4;
+      const rad = i === 0 ? 0.08 : 0.30;
+      targets.push({
+        x: cx + Math.cos(ang) * rad,
+        y: 0.47 + (i % 2) * 0.03,
+        z: Math.sin(ang) * rad,
+        ry: i * 1.25,
+        rx: 0.12,
+        scale: 0.78,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + 1.05;
+      const rad = 0.22 + (i % 2) * 0.14;
+      targets.push({
+        x: cx + Math.cos(ang) * rad,
+        y: 0.52 + (i % 2) * 0.025,
+        z: Math.sin(ang) * rad,
+        ry: ang + 0.8,
+        rx: 0.15,
+        scale: 1.18,
+      });
+    }
+    return targets;
   }
 
   if (dish.id === 'testo-pizza') {
@@ -684,41 +758,41 @@ export class CookingDirector {
 
     if (dish.garnishType === 'butter_dill') {
       r.tableButter.visible = true;
-      r.tableButter.position.set(0.10, 0.72, 0.08);
-      r.tableButter.rotation.set(0.14, 0.4, -0.16);
-      r.tableButter.scale.set(1.25, 0.92, 1.25);
+      r.tableButter.position.set(0.08, 0.64, 0.06);
+      r.tableButter.rotation.set(0.12, 0.4, -0.14);
+      r.tableButter.scale.set(1.05, 0.85, 1.05);
       r.tableHerb.visible = true;
-      r.tableHerb.position.set(-0.08, 0.72, -0.04);
-      r.tableHerb.scale.setScalar(1.55);
+      r.tableHerb.position.set(-0.04, 0.65, -0.02);
+      r.tableHerb.scale.setScalar(1.1);
     } else if (dish.garnishType === 'herb_pepper') {
       r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.0, dish.id === 'testo-pizza' ? 0.25 : 0.47, 0.0);
-      r.tableHerb.scale.setScalar(1.60);
+      r.tableHerb.position.set(0.0, dish.id === 'testo-pizza' ? 0.24 : 0.50, 0.0);
+      r.tableHerb.scale.setScalar(1.05);
     } else if (dish.garnishType === 'berries_honey') {
+      // REAL-SCALE multi-drupelet berries nestled FIRMLY on top of hero syrnik (top Y = 0.362 + 0.261 = 0.623 -> sit at 0.618!)
       r.tableBerries.visible = true;
-      r.tableBerries.position.set(0.0, 0.67, 0.02);
-      r.tableBerries.scale.setScalar(1.48);
-      r.tableHoneyPool.visible = true;
-      r.tableHoneyPool.scale.setScalar(1);
+      r.tableBerries.position.set(0.0, 0.618, 0.02);
+      r.tableBerries.scale.setScalar(1.0);
+      r.tableHoneyPool.visible = false;
     } else if (dish.garnishType === 'onion_butter') {
-      // Delicate curved translucent golden sautéed onion half-rings!
+      // Delicate curved translucent golden sautéed onion half-rings resting snugly on vareniki!
       r.tableOnion.visible = true;
-      r.tableOnion.position.set(0.0, 0.70, 0.0);
-      r.tableOnion.scale.setScalar(1.45);
+      r.tableOnion.position.set(0.0, 0.64, 0.0);
+      r.tableOnion.scale.setScalar(1.32);
       r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.06, 0.73, 0.05);
-      r.tableHerb.scale.setScalar(1.15);
+      r.tableHerb.position.set(0.03, 0.66, 0.03);
+      r.tableHerb.scale.setScalar(0.95);
     } else if (dish.garnishType === 'sorpa_onion') {
       r.tableOnion.visible = true;
-      r.tableOnion.position.set(0.0, 0.30, 0.0);
-      r.tableOnion.scale.setScalar(1.55);
+      r.tableOnion.position.set(0.0, 0.29, 0.0);
+      r.tableOnion.scale.setScalar(1.45);
       r.tableHerb.visible = true;
-      r.tableHerb.position.set(-0.05, 0.32, 0.04);
-      r.tableHerb.scale.setScalar(1.35);
+      r.tableHerb.position.set(-0.04, 0.31, 0.03);
+      r.tableHerb.scale.setScalar(1.1);
     } else if (dish.garnishType === 'broth_herb') {
       r.tableHerb.visible = true;
-      r.tableHerb.position.set(0.0, 0.76, 0.0);
-      r.tableHerb.scale.setScalar(1.50);
+      r.tableHerb.position.set(0.0, 0.56, 0.0);
+      r.tableHerb.scale.setScalar(1.15);
     }
   }
 

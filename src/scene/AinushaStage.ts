@@ -147,7 +147,7 @@ export class AinushaStage {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
     this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -155,8 +155,8 @@ export class AinushaStage {
 
     // BRIGHT SUNLIT WARM CREAM STUDIO KITCHEN (NEVER BLACK!)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#F3E8D8');
-    this.scene.fog = new THREE.Fog('#F3E8D8', 15, 32);
+    this.scene.background = new THREE.Color('#F4EAD9');
+    this.scene.fog = new THREE.Fog('#F4EAD9', 15, 32);
 
     const aspect = (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(this.computeAdaptiveFov(aspect), aspect, 0.1, 45);
@@ -181,20 +181,19 @@ export class AinushaStage {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     pmrem.compileEquirectangularShader();
 
-    // Sculpted sunlit studio environment with REAL directional window contrast & warm oak negative fill
-    // so AgX preserves rich golden-amber crusts, ruby lagman broth & glossy butter instead of washing them milky!
+    // Sculpted sunlit studio environment with rich contrast & crisp window highlights
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color('#C9B79E');
+    envScene.background = new THREE.Color('#BFA98E');
 
     const panels: Array<{ pos: [number, number, number]; scale: [number, number, number]; color: string; intensity: number }> = [
-      // Bright morning sunlight window softbox on the left
-      { pos: [-10, 4.8, 4.5], scale: [7, 5.5, 0.2], color: '#FFF4DF', intensity: 2.3 },
-      // Soft overhead warm cream diffuser
-      { pos: [0, 8.5, 1.5], scale: [14, 0.2, 7], color: '#FFF9EE', intensity: 1.15 },
-      // Warm amber kitchen rim on back-right
-      { pos: [9, 3.8, -7], scale: [8, 3.5, 0.2], color: '#F5C486', intensity: 0.95 },
-      // Warm oak tabletop bounce underneath (darker than sky so speculars have crisp depth!)
-      { pos: [0, -4.5, 0], scale: [20, 0.2, 12], color: '#6E4C2E', intensity: 0.75 },
+      // Crisp bright morning window softbox on the left -> specular butter/oil sparkle!
+      { pos: [-9.5, 4.6, 4.2], scale: [6.2, 5.2, 0.2], color: '#FFF4DE', intensity: 2.8 },
+      // Soft overhead warm daylight panel
+      { pos: [0, 8.8, 1.5], scale: [12, 0.2, 6.5], color: '#FFF9EE', intensity: 1.15 },
+      // Golden sunlit rim on back-right -> highlights steam, pastry edges & braided pleats
+      { pos: [8.8, 3.6, -6.5], scale: [7.5, 3.2, 0.2], color: '#FFC978', intensity: 1.45 },
+      // Deep warm oak negative fill underneath for juicy shadow modeling
+      { pos: [0, -4.5, 0], scale: [20, 0.2, 12], color: '#583A1E', intensity: 0.65 },
     ];
 
     for (const box of panels) {
@@ -209,18 +208,19 @@ export class AinushaStage {
 
     const envRT = pmrem.fromScene(envScene, 0.04);
     this.scene.environment = envRT.texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.48;
     pmrem.dispose();
     this.disposables.push(envRT);
   }
 
   private setupLights() {
-    const hemi = new THREE.HemisphereLight('#FFF8EC', '#8E6844', 0.38);
+    // Cool-cream sky vs warm oak shadow bounce -> cinematic food-photography color separation!
+    const hemi = new THREE.HemisphereLight('#F4F7FF', '#7A5434', 0.34);
     this.scene.add(hemi);
 
-    // Warm golden morning sunbeam key light casting crisp appetizing shadows & highlight modeling
-    const sun = new THREE.DirectionalLight('#FFF0D6', 2.25);
-    sun.position.set(-5.0, 8.2, 5.4);
+    // Rich golden morning sunbeam key light casting crisp soft appetizing shadows
+    const sun = new THREE.DirectionalLight('#FFEED4', 2.55);
+    sun.position.set(-5.2, 8.0, 5.2);
     sun.castShadow = true;
     const shadowRes = window.innerWidth <= 768 ? 1024 : 2048;
     sun.shadow.mapSize.set(shadowRes, shadowRes);
@@ -231,12 +231,12 @@ export class AinushaStage {
     sun.shadow.camera.top = 5.8;
     sun.shadow.camera.bottom = -4.8;
     sun.shadow.bias = -0.00042;
-    sun.shadow.normalBias = 0.024;
+    sun.shadow.normalBias = 0.022;
     this.scene.add(sun);
 
-    // Subtle sunlit amber back-rim highlighting steam, shiny dough & flaky crust edges
-    const rim = new THREE.DirectionalLight('#FFCE88', 0.58);
-    rim.position.set(4.2, 4.8, -5.2);
+    // Vivid warm amber back-rim highlighting glossy melted butter, crispy layers & rising steam
+    const rim = new THREE.DirectionalLight('#FFC46A', 0.85);
+    rim.position.set(4.4, 4.6, -5.0);
     this.scene.add(rim);
   }
 
@@ -317,11 +317,12 @@ export class AinushaStage {
 
   async loadAssets(): Promise<void> {
     const loader = new GLTFLoader();
+    const base = import.meta.env.BASE_URL || './';
     const [packGltf, foodsGltf, cookwareGltf, tablewareGltf] = await Promise.all([
-      loader.loadAsync('/models/ainusha_pack.glb'),
-      loader.loadAsync('/models/ainusha_foods.glb'),
-      loader.loadAsync('/models/ainusha_cookware.glb'),
-      loader.loadAsync('/models/ainusha_tableware.glb'),
+      loader.loadAsync(`${base}models/ainusha_pack.glb`),
+      loader.loadAsync(`${base}models/ainusha_foods.glb`),
+      loader.loadAsync(`${base}models/ainusha_cookware.glb`),
+      loader.loadAsync(`${base}models/ainusha_tableware.glb`),
     ]);
 
     // Preload dish photographs in parallel so authentic @ainushaa.kz 3D pouches display real food photos!
@@ -336,7 +337,7 @@ export class AinushaStage {
               resolve();
             };
             img.onerror = () => resolve();
-            img.src = d.image;
+            img.src = d.image.startsWith('/') ? `${base}${d.image.slice(1)}` : d.image;
           }),
       ),
     );
@@ -505,11 +506,14 @@ export class AinushaStage {
             std.color.set('#F4BE1E');
             std.roughness = 0.12;
           } else if (std.name?.includes('Mat_Berry')) {
-            std.color.set('#8E0C2E');
-            std.roughness = 0.12;
+            std.color.set('#A20C32');
+            std.roughness = 0.14;
+            if (mesh.geometry.attributes.color) std.vertexColors = true;
+            std.needsUpdate = true;
           } else if (std.name?.includes('Mat_Blueberry')) {
-            std.color.set('#171D4E');
-            std.roughness = 0.18;
+            std.color.set('#182058');
+            std.roughness = 0.20;
+            std.needsUpdate = true;
           } else if (std.name?.includes('Mat_FriedOnion')) {
             std.color.set('#C46E12');
             std.roughness = 0.16;
@@ -704,57 +708,84 @@ export class AinushaStage {
       });
     }
 
-    const template = this.foodTemplates.get(dish.foodMeshName);
     const texSet = this.foodTexCache.get(dish.id);
     const pieces: THREE.Object3D[] = [];
     const cookHandles: CookUniformHandle[] = [];
 
-    if (template) {
-      for (let i = 0; i < dish.pieceCount; i++) {
-        const clone = template.clone(true);
-        clone.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            const mesh = obj as THREE.Mesh;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            const srcMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            const clonedMats = srcMats.map((m) => {
-              const cm = (m as THREE.MeshStandardMaterial).clone();
-              const mName = cm.name || '';
-              const isAccent =
-                mName.includes('Sesame') ||
-                mName.includes('Pepper') ||
-                mName.includes('Herb') ||
-                mName.includes('Beef');
-              if (isAccent) {
-                if (mName.includes('SesameBlack')) {
-                  cm.color.set('#141212');
-                  cm.roughness = 0.30;
-                } else if (mName.includes('SesameWhite')) {
-                  cm.color.set('#FAF0CE');
-                  cm.roughness = 0.36;
-                } else if (mName.includes('Beef')) {
-                  cm.color.set('#3E1406');
-                  cm.roughness = 0.24;
-                } else if (mName.includes('Pepper')) {
-                  cm.color.set('#C8180A');
-                  cm.roughness = 0.18;
-                } else if (mName.includes('Herb')) {
-                  cm.color.set('#16681A');
-                  cm.roughness = 0.34;
-                }
-              } else if (texSet) {
-                cookHandles.push(
-                  attachDualCookShader(cm, texSet.rawMap, texSet.cookedMap, texSet.bumpMap, dish.cookMethod),
-                );
+    const setupPieceMaterials = (clone: THREE.Object3D) => {
+      clone.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const hasVC = Boolean(mesh.geometry?.attributes?.color);
+          const srcMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const clonedMats = srcMats.map((m) => {
+            const cm = (m as THREE.MeshStandardMaterial).clone();
+            const mName = cm.name || '';
+            const isAccent =
+              mName.includes('Sesame') ||
+              mName.includes('Pepper') ||
+              mName.includes('Herb') ||
+              mName.includes('Beef');
+            if (isAccent) {
+              if (mName.includes('SesameBlack')) {
+                cm.color.set('#141212');
+                cm.roughness = 0.28;
+              } else if (mName.includes('SesameWhite')) {
+                cm.color.set('#FAF0CE');
+                cm.roughness = 0.34;
+              } else if (mName.includes('Beef')) {
+                cm.color.set('#5A2410');
+                cm.roughness = 0.46;
+                if (hasVC) cm.vertexColors = true;
+              } else if (mName.includes('PepperGreen')) {
+                cm.color.set('#1F7A20');
+                cm.roughness = 0.18;
+              } else if (mName.includes('Pepper')) {
+                cm.color.set('#D21A0A');
+                cm.roughness = 0.16;
+              } else if (mName.includes('Herb')) {
+                cm.color.set('#16681A');
+                cm.roughness = 0.34;
               }
-              return cm;
-            });
-            mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
-          }
-        });
+            } else if (texSet) {
+              if (hasVC) cm.vertexColors = true;
+              cookHandles.push(
+                attachDualCookShader(cm, texSet.rawMap, texSet.cookedMap, texSet.bumpMap, dish.cookMethod),
+              );
+            }
+            return cm;
+          });
+          mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
+        }
+      });
+    };
+
+    if (dish.id === 'lagman') {
+      // INDIVIDUAL 3D LAGMAN NOODLES (16 separate strands!) + 5 individual beef chunks + 5 individual pepper strips!
+      const lagmanNames = [
+        ...Array.from({ length: 16 }, (_, i) => `Lagman_Noodle_${i}`),
+        ...Array.from({ length: 5 }, (_, i) => `Lagman_Beef_${i}`),
+        ...Array.from({ length: 5 }, (_, i) => `Lagman_Pepper_${i}`),
+      ];
+      for (const name of lagmanNames) {
+        const tmpl = this.foodTemplates.get(name);
+        if (!tmpl) continue;
+        const clone = tmpl.clone(true);
+        setupPieceMaterials(clone);
         this.foodContainer.add(clone);
         pieces.push(clone);
+      }
+    } else {
+      const template = this.foodTemplates.get(dish.foodMeshName);
+      if (template) {
+        for (let i = 0; i < dish.pieceCount; i++) {
+          const clone = template.clone(true);
+          setupPieceMaterials(clone);
+          this.foodContainer.add(clone);
+          pieces.push(clone);
+        }
       }
     }
 

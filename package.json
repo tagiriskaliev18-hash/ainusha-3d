@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/golos-text": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/manrope": "^5.3.2",
     "@fontsource/playfair-display": "^5.2.5",
     "gsap": "^3.12.7",
     "lucide-react": "^0.475.0",

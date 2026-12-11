@@ -364,8 +364,16 @@ export function attachDualCookShader(
     shader.uniforms.uCookMode = { value: isSear };
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vObjNormal;\nvarying vec2 vFoodUv;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObjNormal = normalize(normal);\nvFoodUv = uv;`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObjNormal;\nvarying vec2 vFoodUv;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vObjNormal = normalize(normal);
+        vFoodUv = uv;
+        vec4 wp = modelMatrix * vec4(transformed, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);`,
+      );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -375,32 +383,51 @@ export function attachDualCookShader(
         uniform sampler2D uCookedMap;
         uniform float uCookMode;
         varying vec3 vObjNormal;
-        varying vec2 vFoodUv;`,
+        varying vec2 vFoodUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNorm;`,
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         vec4 cookedSample = texture2D(uCookedMap, vFoodUv);
-        float cT = smoothstep(0.05, 0.98, uCook);
+        float cT = smoothstep(0.04, 0.98, uCook);
         if (uCookMode > 0.5 && uCookMode < 1.5) {
-          // SYRNIKI: rich golden-butter linear side warmth + crisp caramelized Maillard crust over top & shoulder!
-          float flatFace = smoothstep(0.18, 0.68, abs(vObjNormal.y));
-          vec3 warmSide = mix(diffuseColor.rgb, vec3(0.56, 0.36, 0.11), cT * 0.85);
+          // SYRNIKI: rich golden-butter warm side + deep caramelized Maillard crust over top & rounded shoulder!
+          float flatFace = smoothstep(0.16, 0.65, abs(vObjNormal.y));
+          vec3 warmSide = mix(diffuseColor.rgb, vec3(0.56, 0.36, 0.11), cT * 0.88);
           diffuseColor.rgb = mix(warmSide, cookedSample.rgb, cT * flatFace);
         } else {
-          // ALL OTHER DISHES: unmistakable vivid shift from pale frosted raw -> rich glossy cooked!
+          // ALL OTHER DISHES: unmistakable vivid shift from pale frosted raw -> rich appetizing cooked!
           diffuseColor.rgb = mix(diffuseColor.rgb, cookedSample.rgb, cT);
-        }`,
+        }
+        // Subtle warm saturation & contrast boost on cooked surfaces so food looks genuinely mouth-watering!
+        float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.0 + 0.22 * cT);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         float rawRough = 0.94;
-        float cookedRough = (uCookMode > 0.5 && uCookMode < 1.5) ? 0.34 : (uCookMode > 1.5 && uCookMode < 2.5) ? 0.24 : 0.16;
-        roughnessFactor = mix(rawRough, cookedRough, smoothstep(0.15, 0.95, uCook));`,
+        float cookedRough = (uCookMode > 0.5 && uCookMode < 1.5) ? 0.32 : (uCookMode > 1.5 && uCookMode < 2.5) ? 0.22 : 0.14;
+        roughnessFactor = mix(rawRough, cookedRough, smoothstep(0.12, 0.95, uCook));`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // JUICY CULINARY SUBSURFACE SCATTERING & WARM BUTTER/OIL RIM SHEEN (zero FPS cost!)
+        vec3 viewDirW = normalize(cameraPosition - vWorldPos);
+        vec3 nW = normalize(vWorldNorm);
+        vec3 sunDirW = normalize(vec3(-0.48, 0.72, 0.50));
+        float rimF = pow(1.0 - max(0.0, dot(viewDirW, nW)), 2.6);
+        float backScatter = pow(max(0.0, dot(viewDirW, -sunDirW) * 0.5 + 0.5), 2.2) * (0.35 + 0.65 * rimF);
+        vec3 sssTint = (uCookMode > 1.5 && uCookMode < 2.5) ? vec3(0.38, 0.16, 0.03)
+                     : (uCookMode > 2.5) ? vec3(0.42, 0.14, 0.02)
+                     : vec3(0.32, 0.22, 0.07);
+        totalEmissiveRadiance += sssTint * backScatter * smoothstep(0.15, 1.0, uCook) * 0.24;`,
       );
   };
-  material.customProgramCacheKey = () => `ainusha-dual-cook-v3-${method}`;
+  material.customProgramCacheKey = () => `ainusha-dual-cook-v4-sss-${method}`;
   material.needsUpdate = true;
   return handle;
 }
